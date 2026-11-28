@@ -1,26 +1,126 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>C2 Cat Skills Test</title>
+  <style>
+    body {
+      margin: 0; padding: 24px 16px; background: #15171b; color: #e9edf2;
+      font: 15px system-ui, sans-serif;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; display: grid; gap: 14px; }
+    h1 { margin: 0; font-size: 22px; }
+    .stage {
+      position: relative; height: 360px; border-radius: 14px; overflow: hidden;
+      background: linear-gradient(180deg, #232836 0%, #2f3547 72%, #3d352e 72%, #312a24 100%);
+      direction: ltr;
+    }
+    .stage .cat, .stage .gg-cat { width: 180px; bottom: 16px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .row span.lbl { font-size: 13px; color: #9aa5b3; min-width: 5.5em; }
+    button {
+      font: 600 14px system-ui, sans-serif; padding: 7px 14px; border: 0;
+      border-radius: 999px; background: #f5c142; color: #1d2127; cursor: pointer;
+    }
+    button.alt { background: #2a2f38; color: #e9edf2; border: 1px solid #3a414d; }
+    button:disabled { opacity: .45; cursor: default; }
+    textarea {
+      flex: 1 1 240px; min-height: 44px; padding: 8px 10px; border-radius: 10px;
+      border: 1px solid #3a414d; background: #1e222a; color: #e9edf2;
+      font: 14px/1.4 system-ui, sans-serif; resize: vertical;
+    }
+    #status { color: #9aa5b3; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>اختبار مهارات القط (C2 · Sprint 2)</h1>
+    <div id="stage" class="stage"></div>
 
+    <div class="row">
+      <span class="lbl">المهارات</span>
+      <button id="btn-charge" type="button">Charge</button>
+      <button id="btn-spell-ok" type="button">Spell ✓</button>
+      <button id="btn-spell-fail" type="button">Spell ✗</button>
+      <button id="btn-say-two" type="button" class="alt">Say (سطرين)</button>
+      <button id="btn-say-clear" type="button" class="alt">إخفاء الفقاعة</button>
+    </div>
 
+    <div class="row">
+      <span class="lbl">المزاج</span>
+      <button type="button" class="alt" data-mood="happy">happy</button>
+      <button type="button" class="alt" data-mood="sad">sad</button>
+      <button type="button" class="alt" data-mood="think">think</button>
+      <button type="button" class="alt" data-mood="normal">normal</button>
+    </div>
 
+    <div class="row">
+      <span class="lbl">نص مخصص</span>
+      <textarea id="cat-text" placeholder="اكتب نصاً للقط (يدعم أكثر من سطر)">أهلاً بك في الورشة!
+اكتب أمر git init لكسر التعويذة.</textarea>
+      <button id="btn-say" type="button">Say</button>
+    </div>
 
+    <div id="status">جاري تحميل القط...</div>
+  </div>
 
+  <script type="module">
+    import { createCat } from './cat.js';
+    import { addSkills } from './skills.js';
+    import { equipWand } from '../scenes/scenes.js';
 
+    const stage = document.getElementById('stage');
+    const status = document.getElementById('status');
+    const textInput = document.getElementById('cat-text');
 
+    const cat = createCat(stage, { svgUrl: './cat.svg', x: 40, addSkills });
+    window.cat = cat;
 
+    await cat.ready;
+    await equipWand(cat, '../cat/wand.svg');
+    status.textContent = 'القط جاهز مع العصا والمهارات.';
 
+    document.getElementById('btn-say-two').onclick = () => {
+      cat.say('مرحباً يا مسافر الكود!\nهل يمكنك كتابة أمر git init؟', 0);
+      status.textContent = 'cat.say() — نص من سطرين (يبقى ظاهراً)';
+    };
 
+    document.getElementById('btn-say').onclick = () => {
+      cat.say(textInput.value, 0);
+      status.textContent = 'cat.say() — النص المخصص';
+    };
 
+    document.getElementById('btn-say-clear').onclick = () => {
+      cat.say('');
+      status.textContent = 'تم إخفاء الفقاعة';
+    };
 
+    document.getElementById('btn-charge').onclick = async () => {
+      status.textContent = 'cat.charge()...';
+      await cat.charge();
+      status.textContent = 'cat.charge() اكتمل';
+    };
 
+    document.getElementById('btn-spell-ok').onclick = async () => {
+      status.textContent = 'cat.spell(true)...';
+      await cat.spell(true);
+      status.textContent = 'cat.spell(true) اكتمل';
+    };
 
+    document.getElementById('btn-spell-fail').onclick = async () => {
+      status.textContent = 'cat.spell(false)...';
+      await cat.spell(false);
+      status.textContent = 'cat.spell(false) اكتمل';
+    };
 
-
-
-
-
-<!-- المهمة 4: أزرار الاختبار -->
-<button onclick="cat.charge()">Charge</button>
-<button onclick="cat.spell(true)">Spell ✔</button>
-<button onclick="cat.spell(false)">Spell ✘</button>
-
-<input type="text" id="cat-text" placeholder="ماذا تريد أن تقول القطة؟">
-<button onclick="cat.say(document.getElementById('cat-text').value)">Say</button>
+    document.querySelectorAll('[data-mood]').forEach((btn) => {
+      btn.onclick = () => {
+        const m = btn.dataset.mood;
+        cat.mood(m);
+        status.textContent = `cat.mood('${m}')`;
+      };
+    });
+  </script>
+</body>
+</html>
