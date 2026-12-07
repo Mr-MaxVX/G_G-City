@@ -11,6 +11,9 @@ needs P2 and P1 approval and an update to this file first.
 | `createCommandBox(container, onSubmit)` | C3 | the HTML element, and a function called with the typed command | nothing | C3 ☐ |
 | `checkCommand(typed, lesson)` | C3 | the typed text, and the current lesson from `lessons.json` | `{ ok: true/false, message: "..." }` | C3 ☐ |
 | `createScenes(container)` | S2 | the HTML element for the scenes | a scenes object with `goTo(name)` | S2 ☐ |
+| `showLogin(text)` / `currentUser()` | auth | the `ui.auth` texts | `{ type: "github", login, name, avatar }` or `{ type: "guest" }` | ☐ |
+| `createRepo(opts)` / `run(repo, line)` | challenge | the challenge files + one typed line | `{ state, out, error, sub }` with real-Git output; `state` is a new repo object |  ☐ |
+| `createLeaderboard()` | challenge | nothing | `{ list(), submit({ login, name, avatar, time, mistakes }), subscribe(fn) }` | ☐ |
 
 ## Rules
 - Each function lives in its team's folder (`cat/`, `box/`, `scenes/`).
