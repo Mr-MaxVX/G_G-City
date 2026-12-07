@@ -90,7 +90,7 @@
     </div>
 
     <script type="module">
-        import { createRepo, run as git } from './challenge/gitsim.js';
+        import { createRepo, run as git, sameRepoUrl } from './challenge/gitsim.js';
         import { currentUser, showLogin, renderAccount, signOut } from './auth/auth.js';
         import { createLeaderboard, formatTime, sameLogin } from './challenge/leaderboard.js';
 
@@ -180,7 +180,7 @@
                 'commit': { done: (p, s) => s.commits.length > p.commits.length },
                 'log': { done: (p, s, r) => ran(r, 'log') },
                 'branch': { done: (p, s) => s.branch === 'main' },
-                'remote': { done: (p, s) => s.remotes.origin === C.remote, allow: ['remote'] },
+                'remote': { done: (p, s) => !!s.remotes.origin && sameRepoUrl(s.remotes.origin, C.remote), allow: ['remote'] },
                 'verify-remote': { done: (p, s, r) => ran(r, 'remote') && r.argv.some(a => a === '-v' || a === '--verbose') },
                 'push': { done: (p, s) => s.upstream === 'origin/main' && s.server.main === s.commits.at(-1).hash, allow: ['push', 'remote'] },
                 'pull': { done: (p, s, r) => ran(r, 'pull') },

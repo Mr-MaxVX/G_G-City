@@ -32,7 +32,9 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const headCommit = (s) => s.commits[s.commits.length - 1];
 const untracked = (s) => s.files.filter((f) => !s.head.includes(f) && !s.index.includes(f));
 const lines = (f, s) => s.content[f].split('\n').filter((l, i, a) => i < a.length - 1 || l).length;
-const isGitHubRepo = (s, url) => url.replace(/\.git$/, '').toLowerCase() === s.remoteUrl.replace(/\.git$/, '').toLowerCase();
+// GitHub accepts the repo URL with or without .git, in any letter case
+export const sameRepoUrl = (a, b) => a.replace(/\.git$/, '').toLowerCase() === b.replace(/\.git$/, '').toLowerCase();
+const isGitHubRepo = (s, url) => sameRepoUrl(url, s.remoteUrl);
 
 function gitDate(d = new Date()) {
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
