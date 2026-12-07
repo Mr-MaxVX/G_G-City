@@ -34,12 +34,16 @@
             font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; }
         #log { max-height: 220px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 8px; }
         #log:empty { display: none; }
-        #log .ok::after { content: "  ✔"; color: #5fd38d; }
-        #log .fail { color: #f2555a; }
-        #log .fail::after { content: "  ✘"; }
-        #log .note { color: #9aa5b3; }
+        #log { max-height: 320px; }
+        #log .echo .ps { color: #5fd38d; }
+        #log .echo.ok::after { content: "  ✔"; color: #5fd38d; }
+        #log .echo.fail::after { content: "  ✘"; color: #f2555a; }
+        #log .out { color: #c6ced8; }
+        #log .err { color: #f2555a; }
+        #log .note { color: #f5c142; }
+        .dest { margin: -4px 0 12px; color: #9aa5b3; font: 13px ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
         .cmd { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-        .cmd .prompt { color: #5fd38d; font-weight: bold; }
+        .cmd .prompt { color: #5fd38d; font-weight: bold; white-space: nowrap; }
         .cmd input { flex: 1 1 180px; min-width: 0; padding: 7px 10px; background: #0b0b0b; color: #00ff00;
             border: 1px solid #444; border-radius: 6px; font: inherit; }
         .cmd input:focus { outline: 2px solid #f5c142; outline-offset: 1px; }
@@ -86,15 +90,14 @@
     </div>
 
     <script type="module">
-        import { checkCommand } from './box/box.js';
+        import { createRepo, run as git } from './challenge/gitsim.js';
         import { currentUser, showLogin, renderAccount, signOut } from './auth/auth.js';
         import { createLeaderboard, formatTime, sameLogin } from './challenge/leaderboard.js';
 
         const PENALTY_MS = 5000;
         const data = await fetch('data/lessons.json').then(r => r.json());
         const ui = data.ui, text = ui.challenge;
-        const steps = [...data.stations].sort((a, b) => a.order - b.order)
-            .flatMap(st => [...st.lessons].sort((a, b) => a.order - b.order));
+        const C = data.challenge, steps = C.goals;
         const fill = (t, v) => String(t || '').replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
         const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
@@ -124,6 +127,7 @@
                 <main>
                     <section class="panel">
                         <p class="intro"></p>
+                        <p class="dest"></p>
                         <div class="clock idle" aria-live="off">0:00.00</div>
                         <div class="meta"><span><span class="mlabel"></span>: <b class="mistakes">0</b></span><span class="pen"></span></div>
                         <div class="bar"><i></i></div>
@@ -132,7 +136,7 @@
                         <div id="terminal">
                             <div id="log" aria-live="polite"></div>
                             <form class="cmd" dir="ltr">
-                                <span class="prompt">$</span>
+                                <span class="prompt"></span>
                                 <input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Command">
                                 <button type="submit"></button>
                                 <button type="button" class="alt hint"></button>
@@ -144,6 +148,7 @@
                 </main>`;
             const $ = s => page.querySelector(s);
             $('.intro').textContent = text.intro;
+            $('.dest').textContent = fill(text.destination, { url: C.remote });
             $('.mlabel').textContent = text.mistakes;
             $('.cmd button[type=submit]').textContent = text.run;
             $('.hint').textContent = text.hint;
@@ -161,11 +166,34 @@
                 logEl.appendChild(line);
                 logEl.scrollTop = logEl.scrollHeight;
             }
+            // Each goal: done(prev, next, result) says when it's reached; `allow` lists commands that may change
+            // the repo on the way there (e.g. adding files one by one). Any other change is undone.
+            const allStaged = (s) => s.files.every(f => s.index.includes(f));
+            const ran = (r, sub) => r.sub === sub;
+            const checks = {
+                'init': { done: (p, s) => s.init },
+                'status-untracked': { done: (p, s, r) => ran(r, 'status') },
+                'stage': { done: (p, s) => allStaged(s), allow: ['add'] },
+                'status-staged': { done: (p, s, r) => ran(r, 'status') },
+                'unstage': { done: (p, s) => !s.index.length, allow: ['reset', 'rm', 'restore'] },
+                'stage-again': { done: (p, s) => allStaged(s), allow: ['add'] },
+                'commit': { done: (p, s) => s.commits.length > p.commits.length },
+                'log': { done: (p, s, r) => ran(r, 'log') },
+                'branch': { done: (p, s) => s.branch === 'main' },
+                'remote': { done: (p, s) => s.remotes.origin === C.remote, allow: ['remote'] },
+                'verify-remote': { done: (p, s, r) => ran(r, 'remote') && r.argv.some(a => a === '-v' || a === '--verbose') },
+                'push': { done: (p, s) => s.upstream === 'origin/main' && s.server.main === s.commits.at(-1).hash, allow: ['push', 'remote'] },
+                'pull': { done: (p, s, r) => ran(r, 'pull') },
+                'status-final': { done: (p, s, r) => ran(r, 'status') && s.upstream && s.tracking[s.upstream] === s.commits.at(-1).hash && !s.index.length }
+            };
+            const prompt = () => `gg@city:~/${C.dir}${repo.init ? ` (${repo.branch})` : ''}$`;
+            let repo, history = [], hi = 0;
+
             const elapsed = () => !run || !run.start ? 0 : (run.end || performance.now()) - run.start + run.penalty;
 
             function showGoal() {
-                const lesson = steps[run.i];
-                $('.goal').textContent = fill(text.goal, { n: run.i + 1, total: steps.length, concept: lesson.concept });
+                $('.goal').textContent = fill(text.goal, { n: run.i + 1, total: steps.length, goal: steps[run.i].goal });
+                $('.prompt').textContent = prompt();
                 $('.hinted').textContent = '';
                 $('.hint').disabled = false;
                 $('.bar > i').style.width = `${(run.i / steps.length) * 100}%`;
@@ -173,6 +201,8 @@
 
             function reset() {
                 run = { i: 0, start: 0, end: 0, penalty: 0, mistakes: 0 };
+                repo = createRepo({ files: C.files, dir: C.dir, remoteUrl: C.remote,
+                    author: { name: user.name, email: `${user.login}@users.noreply.github.com` } });
                 logEl.innerHTML = '';
                 $('.mistakes').textContent = '0';
                 $('.pen').textContent = '';
@@ -205,29 +235,52 @@
                 run.penalty += PENALTY_MS;
                 $('.pen').innerHTML = '';
                 $('.pen').append(el('span', 'penalty', fill(text.penalty, { seconds: run.penalty / 1000 })));
-                $('.hinted').textContent = fill(text.hinted, { command: steps[run.i].command });
+                $('.hinted').textContent = fill(text.hinted, { command: steps[run.i].command.replace(/\s+/g, ' ') });
                 $('.hint').disabled = true;
                 input.focus();
             };
 
+            input.addEventListener('keydown', e => {
+                if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                e.preventDefault();
+                hi = Math.max(0, Math.min(history.length, hi + (e.key === 'ArrowUp' ? -1 : 1)));
+                input.value = history[hi] || '';
+            });
+
+            function echo(line, cls) {
+                const row = el('div', 'echo ' + (cls || ''));
+                row.append(el('span', 'ps', prompt() + ' '), line);
+                logEl.appendChild(row);
+            }
+            function mistake() {
+                run.mistakes++;
+                $('.mistakes').textContent = run.mistakes;
+                form.classList.remove('shake');
+                void form.offsetWidth;
+                form.classList.add('shake');
+                setTimeout(() => form.classList.remove('shake'), 650);
+            }
+
             form.addEventListener('submit', e => {
                 e.preventDefault();
-                if (input.disabled || !input.value.trim()) return;
+                const line = input.value;
+                if (input.disabled || !line.trim()) return;
                 begin();
-                const result = checkCommand(input.value, steps[run.i], data.matching);
-                if (!result.ok) {
-                    run.mistakes++;
-                    $('.mistakes').textContent = run.mistakes;
-                    log('$ ' + result.typed, 'fail');
-                    form.classList.remove('shake');
-                    void form.offsetWidth;
-                    form.classList.add('shake');
-                    setTimeout(() => form.classList.remove('shake'), 650);
-                    input.select();
-                    return;
-                }
-                log('$ ' + result.typed, 'ok');
+                history.push(line); hi = history.length;
                 input.value = '';
+                const r = git(repo, line);
+                if (r.clear) { logEl.innerHTML = ''; return; }
+                const check = checks[steps[run.i].id];
+                const changed = JSON.stringify(r.state) !== JSON.stringify(repo);
+                const done = !r.error && check.done(repo, r.state, r);
+                const blocked = !r.error && !done && changed && !(check.allow || []).includes(r.sub);
+                echo(line, done ? 'ok' : (r.error || blocked) ? 'fail' : '');
+                if (r.out) log(r.out, r.error ? 'err' : 'out');
+                if (blocked) log(fill(text.notGoal, { n: run.i + 1 }), 'note');
+                else repo = r.state;
+                if (r.error || blocked) mistake();
+                logEl.scrollTop = logEl.scrollHeight;
+                if (!done) { $('.prompt').textContent = prompt(); return; }
                 run.i++;
                 if (run.i < steps.length) return showGoal();
                 finish();
