@@ -852,7 +852,7 @@ export function createScenes(container, stations, options = {}) {
       while (dots.length > n) drop(dots.pop());
     }
     function clear() {
-      dots.forEach((d) => d.remove());
+      layer.querySelectorAll('.gg-dot').forEach((d) => d.remove());
       dots = [];
       layer.classList.remove('red');
     }
