@@ -94,7 +94,7 @@
         import { currentUser, showLogin, renderAccount, signOut } from './auth/auth.js';
         import { createLeaderboard, formatTime, sameLogin } from './challenge/leaderboard.js';
 
-        const PENALTY_MS = 5000;
+        const PENALTY_MS = 2000;
         const data = await fetch('data/lessons.json').then(r => r.json());
         const ui = data.ui, text = ui.challenge;
         const C = data.challenge, steps = C.goals;

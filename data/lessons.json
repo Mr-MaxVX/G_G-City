@@ -42,7 +42,7 @@
       "notGoal": "↳ Real Git would run that, but it isn't goal {n}. Nothing was changed.",
       "placeholder": "type the command…",
       "run": "Run",
-      "hint": "Show command (+5s)",
+      "hint": "Show command (+2s)",
       "hinted": "Type:  {command}",
       "penalty": "+{seconds}s",
       "mistakes": "Mistakes",
