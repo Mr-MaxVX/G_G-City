@@ -232,6 +232,7 @@ function rm(s, a, r) {
     if (paths.includes('.') && !a.includes('-r')) return r("fatal: not removing '.' recursively without -r", true);
     const pick = pathspec(s, paths, [...s.index, ...s.head]);
     if (pick.bad) return r(`fatal: pathspec '${pick.bad}' did not match any files`, true);
+    if (pick.files.some((f) => s.head.includes(f))) return r("Untracking committed files isn't part of this challenge.", true);
     s.index = s.index.filter((f) => !pick.files.includes(f));
     return r(pick.files.map((f) => `rm '${f}'`).join('\n'));
 }
