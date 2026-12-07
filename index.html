@@ -6,7 +6,7 @@
     <title>G&amp;G City</title>
     <style>
         body { margin: 0; padding: 16px; background: #15171b; color: #e9edf2; font: 15px system-ui, sans-serif; }
-        .wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 12px; }
+        .wrap { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
         header { display: flex; align-items: center; justify-content: space-between; }
         h1 { margin: 0; font-size: 20px; color: #f5c142; }
         button { font: 600 14px system-ui, sans-serif; padding: 7px 16px; border: 0; border-radius: 999px;
@@ -18,7 +18,7 @@
 
         #terminal { background: #1e1e1e; border: 2px solid #333; border-radius: 8px; padding: 10px 14px;
             font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; }
-        #log { max-height: 190px; overflow-y: auto; white-space: pre-wrap; margin-bottom: 8px; }
+        #log { max-height: 190px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 8px; }
         #log:empty { display: none; }
         #log .cmd { color: #e9edf2; }
         #log .cmd.ok::after { content: "  ✔"; color: #5fd38d; }
@@ -26,14 +26,20 @@
         #log .cmd.fail::after { content: "  ✘"; }
         #log .out { color: #9aa5b3; }
         #log .chapter { color: #f5c142; margin-top: 6px; }
-        #controls { display: flex; gap: 8px; align-items: center; min-height: 38px; }
+        #controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 38px; }
         #controls .note { color: #9aa5b3; }
-        .gg-command { flex: 1; display: flex; gap: 8px; align-items: center; }
+        .gg-command { flex: 1 1 200px; min-width: 0; display: flex; gap: 8px; align-items: center; }
         .gg-prompt { color: #5fd38d; font-weight: bold; }
         .gg-command input { flex: 1; min-width: 0; padding: 7px 10px; background: #111; color: #00ff00;
             border: 1px solid #444; border-radius: 6px; font: inherit; }
         .gg-command input:focus { outline: 2px solid #f5c142; outline-offset: 1px; }
         .gg-command input:disabled { opacity: .5; }
+        #dialogue { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre-wrap; }
+        @media (max-width: 560px) {
+            .gg-stage .gg-bubble { display: none !important; }
+            #dialogue:not(:empty) { position: static; width: auto; height: auto; clip-path: none; background: #fff;
+                color: #1d2127; border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 1.4; }
+        }
     </style>
 </head>
 <body>
@@ -43,6 +49,7 @@
             <button id="restart" class="alt" type="button"></button>
         </header>
         <div id="screen"></div>
+        <div id="dialogue" aria-live="polite"></div>
         <div id="terminal">
             <div id="log" aria-live="polite"></div>
             <div id="controls"></div>
@@ -110,6 +117,10 @@
         const cat = createCat(stage, { addSkills });
         const box = createBox(stage);
         await Promise.all([cat.ready, box.ready]);
+        // Mirror the speech bubble into #dialogue: read by screen readers, and shown in place of the bubble on phones
+        const dialogue = document.getElementById('dialogue');
+        const bubbleSay = cat.say;
+        cat.say = (text, seconds) => { bubbleSay(text, seconds); dialogue.textContent = text || ''; };
         await equipWand(cat);
         enableDozing(cat, { after: 15000 });
         const dock = stations.find(s => s.id === 'charging');
