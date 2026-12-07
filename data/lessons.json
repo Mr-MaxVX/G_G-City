@@ -45,6 +45,7 @@
       "id": "workshop",
       "order": 1,
       "title": "The Workshop · Working Directory",
+      "phase": "Workshop (Working Directory)",
       "background": "scenes/workshop.png",
       "story": "The cat wakes up in her dusty workshop, the Working Directory. A hiding spell keeps her box out of sight until Git starts watching the room.",
       "lessons": [
@@ -186,6 +187,7 @@
       "id": "backyard",
       "order": 2,
       "title": "The Back Yard · Staging Area",
+      "phase": "Back Yard (Staging Area)",
       "background": "scenes/backyard.png",
       "story": "In the back yard, the Staging Area, the cat learns to read the map, to undo a git add, and finally to save a version with git commit.",
       "lessons": [
@@ -370,6 +372,7 @@
       "id": "charging",
       "order": 3,
       "title": "The Cargo Parking · Local Repository",
+      "phase": "Cargo Parking (Local Repository)",
       "background": "scenes/charging.png",
       "repoUrl": "https://github.com/gg-city/cat-software.git",
       "gpsLabel": "GPS · destination",
@@ -576,6 +579,7 @@
       "id": "github",
       "order": 4,
       "title": "GitHub Warehouse · Remote Repository",
+      "phase": "GitHub Warehouse (Remote Repository)",
       "background": "scenes/repo.png",
       "story": "The truck delivers the box to the GitHub warehouse, where everyone can see it. A teammate's change waits here to be pulled back.",
       "lessons": [
