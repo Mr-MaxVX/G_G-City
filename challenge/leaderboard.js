@@ -12,7 +12,7 @@ function read() {
   } catch { return []; }
 }
 
-export function createLeaderboard({ limit = 50 } = {}) {
+export function createLeaderboard() {
   const subscribers = new Set();
   const list = () => read().sort(byTime);
   const emit = () => { const l = list(); subscribers.forEach((fn) => fn(l)); };
@@ -26,7 +26,7 @@ export function createLeaderboard({ limit = 50 } = {}) {
     const improved = i < 0 || entry.time < all[i].time;
     if (i < 0) all.push(entry);
     else if (improved) all[i] = entry;
-    const kept = all.sort(byTime).slice(0, limit);
+    const kept = all.sort(byTime); // keep everyone, so a best below the top N is never forgotten
     try { localStorage.setItem(BOARD_KEY, JSON.stringify(kept)); } catch {}
     emit();
     const rank = kept.findIndex((e) => e.login === login) + 1;
