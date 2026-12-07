@@ -4,6 +4,8 @@
 const BOARD_KEY = 'gg-city-leaderboard';
 
 const byTime = (a, b) => a.time - b.time || a.at - b.at;
+// GitHub logins are case-insensitive: "Octocat" and "octocat" are the same player
+export const sameLogin = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
 function read() {
   try {
@@ -21,7 +23,7 @@ export function createLeaderboard() {
   // Keeps only the player's best run. Returns { improved, rank, best }
   function submit({ login, name, avatar, time, mistakes = 0 }) {
     const all = read();
-    const i = all.findIndex((e) => e.login === login);
+    const i = all.findIndex((e) => sameLogin(e.login, login));
     const entry = { login, name, avatar, time: Math.round(time), mistakes, at: Date.now() };
     const improved = i < 0 || entry.time < all[i].time;
     if (i < 0) all.push(entry);
@@ -29,7 +31,7 @@ export function createLeaderboard() {
     const kept = all.sort(byTime); // keep everyone, so a best below the top N is never forgotten
     try { localStorage.setItem(BOARD_KEY, JSON.stringify(kept)); } catch {}
     emit();
-    const rank = kept.findIndex((e) => e.login === login) + 1;
+    const rank = kept.findIndex((e) => sameLogin(e.login, login)) + 1;
     return { improved, rank, best: kept[rank - 1] || entry };
   }
 

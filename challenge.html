@@ -88,7 +88,7 @@
     <script type="module">
         import { checkCommand } from './box/box.js';
         import { currentUser, showLogin, renderAccount, signOut } from './auth/auth.js';
-        import { createLeaderboard, formatTime } from './challenge/leaderboard.js';
+        import { createLeaderboard, formatTime, sameLogin } from './challenge/leaderboard.js';
 
         const PENALTY_MS = 5000;
         const data = await fetch('data/lessons.json').then(r => r.json());
@@ -255,7 +255,7 @@
             const ol = $('.board ol');
             let entries = [], ghostRank = -1;
             function rowsWithGhost() {
-                const rows = entries.map(e => ({ key: e.login, e }));
+                const rows = entries.map(e => ({ key: e.login.toLowerCase(), e }));
                 if (run && run.start && !run.end) {
                     const t = elapsed();
                     let at = rows.findIndex(r => r.e.time > t);
@@ -275,7 +275,7 @@
                 rows.forEach((r, k) => {
                     const li = old.get(r.key) || el('li');
                     li.dataset.key = r.key;
-                    li.className = r.ghost ? 'ghost' : (r.key === user.login ? 'me' : '');
+                    li.className = r.ghost ? 'ghost' : (sameLogin(r.e.login, user.login) ? 'me' : '');
                     li.innerHTML = '';
                     const avatar = r.ghost ? el('span', 'ghost-dot') : Object.assign(el('img'), { src: r.e.avatar, alt: '' });
                     li.append(el('span', 'rank', k + 1), avatar,
