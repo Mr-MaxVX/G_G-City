@@ -116,16 +116,18 @@ const CSS = `
   @keyframes gg-gps-flash { from { box-shadow: 0 0 0 0 #5fc3cf, 0 0 30px 12px #5fc3cf; } }
   .gg-gps-url.typing::after { content: "▌"; animation: gg-blink .6s steps(2) infinite; }
 
-  /* Golden dots gathering around the cat while the learner types */
-  .gg-dots { position: absolute; left: 50%; top: 52%; width: 0; height: 0; pointer-events: none; z-index: 2; }
-  .gg-dots-ring { position: absolute; inset: 0; animation: gg-orbit 7s linear infinite; }
+  /* Golden dots appearing around the cat and streaming into the wand while the learner types */
+  .gg-dots { position: absolute; inset: 0; pointer-events: none; z-index: 4; overflow: visible; }
   .gg-dot { position: absolute; left: 0; top: 0; width: var(--d, 8px); height: var(--d, 8px); margin: calc(var(--d, 8px) / -2);
     border-radius: 50%; background: radial-gradient(circle, #fffbe8 0 30%, var(--c, #f5c142) 70%);
     box-shadow: 0 0 6px var(--c, #f5c142), 0 0 14px var(--c, #f5c142); }
-  .gg-dot > i { display: block; width: 100%; height: 100%; border-radius: 50%; animation: gg-twinkle 1.1s ease-in-out infinite; }
+  .gg-halo { position: absolute; left: 0; top: 0; width: var(--s, 0px); height: var(--s, 0px); margin: calc(var(--s, 0px) / -2);
+    border-radius: 50%; opacity: 0; transition: opacity .25s, width .25s, height .25s, margin .25s;
+    background: radial-gradient(circle, #fffbe8 0 14%, rgba(245, 193, 66, .85) 38%, rgba(245, 193, 66, 0) 70%);
+    animation: gg-twinkle .5s ease-in-out infinite; }
   .gg-dots.red .gg-dot { --c: #f2555a; background: radial-gradient(circle, #ffe3e3 0 25%, #f2555a 70%); }
-  @keyframes gg-orbit { to { transform: rotate(360deg); } }
-  @keyframes gg-twinkle { 50% { opacity: .55; } }
+  .gg-dots.red .gg-halo { background: radial-gradient(circle, #ffe3e3 0 14%, rgba(242, 85, 90, .85) 38%, rgba(242, 85, 90, 0) 70%); }
+  @keyframes gg-twinkle { 50% { opacity: .75; } }
 
   @media (prefers-reduced-motion: reduce) {
     .gg-track { transition-duration: 1ms; }
@@ -133,7 +135,7 @@ const CSS = `
     .gg-puff { display: none; }
     .gg-wand #wand-moon, .gg-wand #wand-gem { animation: none !important; }
     .gg-stage > * { animation: none !important; }
-    .gg-dots-ring { animation: none; }
+    .gg-halo { animation: none; }
   }
 `;
 
@@ -807,100 +809,117 @@ export function createScenes(container, stations, options = {}) {
     await release();
   }
 
-  // Golden dots that gather in a circle around the cat as the learner types: set(n) shows n dots.
-  // absorb(): the dots rush into the wand (then the gold power fires).
-  // fail(): the cat takes a hit and the power drains out of her in red.
+  // Golden energy for the next spell. While the learner types, dots appear out of nowhere on a circle
+  // around the wand and fly straight into its gem; the more is typed, the faster they come and the
+  // bigger the glow at the tip grows. set(n): n = typed length.
+  // absorb(): the gathered energy flashes in the gem (then the gold power fires).
+  // fail(): the cat takes a hit and the energy drains away in red.
   function powerDots(cat) {
-    const MAX = 28;
     const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
     const layer = document.createElement('div');
     layer.className = 'gg-dots';
-    const orbit = document.createElement('div');
-    orbit.className = 'gg-dots-ring';
-    layer.appendChild(orbit);
-    cat.el.appendChild(layer);
-    let dots = [];
-    const radius = () => cat.el.offsetWidth * 0.62;
-    const at = (deg, r) => `rotate(${deg}deg) translateX(${r}px) rotate(${-deg}deg)`;
+    const halo = document.createElement('div');
+    halo.className = 'gg-halo';
+    layer.appendChild(halo);
+    stageEl.appendChild(layer);
+    let level = 0, timer = 0;
+    const gemEl = () => (cat._ggWand ? cat._ggWand.gem : cat.el.querySelector('#staff-orb')) || cat.el;
+    function center(el) {
+      const s = stageEl.getBoundingClientRect(), r = el.getBoundingClientRect();
+      return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 };
+    }
+    const flying = () => [...layer.querySelectorAll('.gg-dot')];
 
-    function add() {
+    function glow() {
+      const g = center(gemEl()), w = cat.el.offsetWidth;
+      halo.style.transform = `translate(${g.x}px, ${g.y}px)`;
+      halo.style.setProperty('--s', `${w * (0.14 + Math.min(level, 28) * 0.012)}px`);
+      halo.style.opacity = level ? 1 : 0;
+    }
+    function spawn() {
+      const g = center(gemEl()), w = cat.el.offsetWidth;
+      const a = Math.random() * Math.PI * 2, R = w * (0.6 + Math.random() * 0.45);
+      const x = g.x + Math.cos(a) * R, y = g.y + Math.sin(a) * R;
       const d = document.createElement('div');
       d.className = 'gg-dot';
-      d.appendChild(document.createElement('i'));
-      d.style.setProperty('--d', `${Math.max(7, cat.el.offsetWidth * 0.075)}px`);
-      const deg = (dots.length * 137.5) % 360; // golden angle: dots spread evenly around the circle
-      const r = radius() * (0.92 + Math.random() * 0.16);
-      d.style.transform = at(deg, r);
-      orbit.appendChild(d);
-      if (!reduced()) {
-        d.animate([
-          { transform: at(deg - 60, r * 2.1) + ' scale(.2)', opacity: 0 },
-          { transform: at(deg, r) + ' scale(1)', opacity: 1 }
-        ], { duration: 520, easing: 'cubic-bezier(.2, .8, .3, 1)' });
-      }
-      dots.push(d);
+      d.style.setProperty('--d', `${Math.max(5, w * (0.035 + Math.random() * 0.035))}px`);
+      layer.appendChild(d);
+      d.animate([
+        { transform: `translate(${x}px, ${y}px) scale(.1)`, opacity: 0, easing: 'ease-out' },
+        { transform: `translate(${x}px, ${y}px) scale(1)`, opacity: 1, offset: 0.25, easing: 'cubic-bezier(.6, 0, .9, .4)' },
+        { transform: `translate(${g.x}px, ${g.y}px) scale(.3)`, opacity: 0.9 }
+      ], { duration: 600 + Math.random() * 300, fill: 'forwards' })
+        .finished.then(() => d.remove(), () => {});
     }
-    function drop(d) {
-      if (reduced()) return d.remove();
-      d.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.2 }], { duration: 220, fill: 'forwards' })
-        .finished.then(() => d.remove(), () => d.remove());
+    function tick() {
+      timer = 0;
+      if (!level) return;
+      spawn();
+      if (level > 8) spawn();
+      if (level > 16) spawn();
+      timer = setTimeout(tick, Math.max(50, 170 - level * 6));
+    }
+    function stop() {
+      level = 0;
+      clearTimeout(timer);
+      timer = 0;
     }
     function set(n) {
-      if (cat._ggWake) cat._ggWake();
-      n = Math.max(0, Math.min(MAX, n));
-      while (dots.length < n) add();
-      while (dots.length > n) drop(dots.pop());
+      n = Math.max(0, n | 0);
+      if (n && cat._ggWake) cat._ggWake();
+      const grew = n > level;
+      level = n;
+      glow();
+      if (reduced() || !level) return;
+      if (grew) { spawn(); spawn(); }
+      if (!timer) timer = setTimeout(tick, 60);
     }
     function clear() {
-      layer.querySelectorAll('.gg-dot').forEach((d) => d.remove());
-      dots = [];
+      stop();
+      flying().forEach((d) => d.remove());
+      glow();
       layer.classList.remove('red');
-    }
-    // Where each dot is now, relative to the circle's centre (the orbit keeps turning)
-    function freeze() {
-      const o = layer.getBoundingClientRect();
-      const out = dots.map((d) => {
-        const r = d.getBoundingClientRect();
-        return { d, x: r.left + r.width / 2 - o.left, y: r.top + r.height / 2 - o.top };
-      });
-      out.forEach(({ d, x, y }) => { layer.appendChild(d); d.style.transform = `translate(${x}px, ${y}px)`; });
-      dots = [];
-      return { o, list: out };
     }
 
     async function absorb() {
-      const gem = cat._ggWand ? cat._ggWand.gem : cat.el.querySelector('#staff-orb');
-      const { o, list } = freeze();
-      if (!list.length || reduced()) { list.forEach(({ d }) => d.remove()); return; }
-      const g = gem ? gem.getBoundingClientRect() : o;
-      const gx = g.left + g.width / 2 - o.left, gy = g.top + g.height / 2 - o.top;
-      await Promise.all(list.map(({ d, x, y }, k) => finished(d.animate([
-        { transform: `translate(${x}px, ${y}px) scale(1)`, opacity: 1 },
-        { transform: `translate(${gx}px, ${gy}px) scale(.3)`, opacity: 0.9 }
-      ], { duration: 320, delay: k * 18, easing: 'cubic-bezier(.6, 0, .9, .5)', fill: 'forwards' }), 320 + k * 18)));
-      list.forEach(({ d }) => d.remove());
-      if (gem) ring(gem, GOLD);
+      const charged = halo.style.opacity === '1';
+      stop();
+      if (!charged || reduced()) return clear();
+      // Let the last dots land, then the energy flashes in the gem
+      const end = Date.now() + 900;
+      while (flying().length && Date.now() < end) await pause(50);
+      halo.style.setProperty('--s', `${cat.el.offsetWidth * 0.7}px`);
+      await pause(180);
+      ring(gemEl(), GOLD);
+      clear();
     }
 
     async function fail() {
       if (cat._ggWake) cat._ggWake();
+      stop();
       layer.classList.add('red');
-      const { list } = freeze();
+      const w = cat.el.offsetWidth;
       const svg = cat.svg || cat.el.querySelector('svg');
-      const hurt = [
-        { filter: 'none' },
-        { filter: `drop-shadow(0 0 6px ${RED}) drop-shadow(0 0 16px ${RED}) sepia(1) saturate(6) hue-rotate(-50deg)` },
-        { filter: `drop-shadow(0 0 4px ${RED}) sepia(.5) saturate(3) hue-rotate(-50deg)` },
-        { filter: 'none' }
-      ];
       const anims = [];
       if (!reduced()) {
-        if (svg) anims.push(finished(svg.animate(hurt, { duration: 1400, easing: 'ease-out' }), 1400));
+        if (svg) anims.push(finished(svg.animate([
+          { filter: 'none' },
+          { filter: `drop-shadow(0 0 6px ${RED}) drop-shadow(0 0 16px ${RED}) sepia(1) saturate(6) hue-rotate(-50deg)` },
+          { filter: `drop-shadow(0 0 4px ${RED}) sepia(.5) saturate(3) hue-rotate(-50deg)` },
+          { filter: 'none' }
+        ], { duration: 1400, easing: 'ease-out' }), 1400));
         // Knocked back by the backfire
         anims.push(finished(cat.el.animate([{ translate: '0 0' }, { translate: '-7% 0' }, { translate: '-4% 0' }, { translate: '0 0' }],
           { duration: 600, easing: 'ease-out' }), 600));
+        // Dots still on their way turn red, stall and drop away; the glow at the tip dies out
+        flying().forEach((d) => {
+          d.getAnimations().forEach((a) => a.pause());
+          anims.push(finished(d.animate([{ translate: '0 0', opacity: 1 }, { translate: `0 ${w * 0.35}px`, opacity: 0 }],
+            { duration: 800, easing: 'ease-in', fill: 'forwards' }), 900));
+        });
+        halo.style.opacity = 0;
         // Red power leaks out of the cat and fades away
-        const w = cat.el.offsetWidth;
+        const c = center(cat.el);
         for (let k = 0; k < 18; k++) {
           const d = document.createElement('div');
           d.className = 'gg-dot';
@@ -908,21 +927,16 @@ export function createScenes(container, stations, options = {}) {
           layer.appendChild(d);
           const a = Math.random() * Math.PI * 2, r0 = w * 0.15, r1 = w * (0.6 + Math.random() * 0.5);
           anims.push(finished(d.animate([
-            { transform: `translate(${Math.cos(a) * r0}px, ${Math.sin(a) * r0}px) scale(1)`, opacity: 1 },
-            { transform: `translate(${Math.cos(a) * r1}px, ${Math.sin(a) * r1 - w * 0.3}px) scale(.3)`, opacity: 0 }
-          ], { duration: 1000 + k * 30, delay: k * 35, easing: 'ease-out', fill: 'forwards' }), 2200).then(() => d.remove()));
+            { transform: `translate(${c.x + Math.cos(a) * r0}px, ${c.y + Math.sin(a) * r0}px) scale(1)`, opacity: 1 },
+            { transform: `translate(${c.x + Math.cos(a) * r1}px, ${c.y + Math.sin(a) * r1 - w * 0.3}px) scale(.3)`, opacity: 0 }
+          ], { duration: 1000 + k * 30, delay: k * 35, easing: 'ease-out', fill: 'forwards' }), 2200));
         }
-        // The gathered golden dots turn red, sag and fade
-        list.forEach(({ d, x, y }, k) => anims.push(finished(d.animate([
-          { transform: `translate(${x}px, ${y}px) scale(1)`, opacity: 1 },
-          { transform: `translate(${x * 1.25}px, ${y + cat.el.offsetWidth * 0.35}px) scale(.3)`, opacity: 0 }
-        ], { duration: 1000, delay: k * 15, easing: 'ease-in', fill: 'forwards' }), 1500)));
       }
       await Promise.all(anims);
       clear();
     }
 
-    return { set, clear, absorb, fail, count: () => dots.length };
+    return { set, clear, absorb, fail };
   }
 
   // ---- The truck (stations 8 and 9) ----
