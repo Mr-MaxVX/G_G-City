@@ -34,9 +34,15 @@ const CSS = `
   .gg-track { display: flex; height: 100%; background: left / 100% 100% no-repeat;
     transition: transform ${DURATION}ms ${SCROLL_EASE}; }
   .gg-station { position: relative; height: 100%; background: center / cover no-repeat; }
-  .gg-title { position: absolute; top: 12px; right: 16px; padding: 2px 12px;
-    border-radius: 999px; background: rgba(0, 0, 0, .55); color: #fff;
-    font: 600 14px system-ui, sans-serif; direction: rtl; z-index: 2; }
+  /* Phase banner: top middle of the screen, shown on arrival and while the learner types or hovers the box */
+  .gg-phase { position: absolute; top: 4%; left: 50%; z-index: 6; max-width: 90%; box-sizing: border-box;
+    padding: .35em 1.1em; border-radius: 999px; border: 1px solid rgba(245, 193, 66, .6);
+    background: rgba(20, 18, 14, .72); color: #fff; text-align: center; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; font: 600 clamp(12px, 2.2vw, 20px) system-ui, sans-serif;
+    box-shadow: 0 0 18px rgba(245, 193, 66, .25); pointer-events: none;
+    opacity: 0; transform: translate(-50%, -30%); transition: opacity .5s, transform .5s; }
+  .gg-phase.is-shown { opacity: 1; transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) { .gg-phase { transition: opacity .2s; transform: translate(-50%, 0); } }
   .gg-stage { position: absolute; left: 0; right: 0; bottom: 0; height: 60%; z-index: 1;
     display: flex; align-items: flex-end; justify-content: flex-start; gap: 24px;
     padding: 0 0 4% 24%; box-sizing: border-box; pointer-events: none; }
@@ -447,21 +453,38 @@ export function createScenes(container, stations, options = {}) {
       section.dataset.station = station.id || '';
       section.style.flex = `0 0 ${100 / n}%`; // each section is one screen wide
       if (station.background) section.style.backgroundImage = `url("${station.background}")`;
-      const title = document.createElement('div');
-      title.className = 'gg-title';
-      title.textContent = station.title || ''; // textContent, not innerHTML
-      section.appendChild(title);
       track.appendChild(section);
       sections.push(section);
     });
   }
 
   // Contract: createScenes(container) loads the stations itself
-  const ready = Array.isArray(stations)
+  const ready = (Array.isArray(stations)
     ? Promise.resolve(build(stations))
     : fetch(options.lessonsSrc || 'data/lessons.json')
         .then((r) => r.json())
-        .then((d) => build(d.stations || []));
+        .then((d) => build(d.stations || []))).then(() => phase.show());
+
+  // Where am I? The current station's phase name ("Back Yard (Staging Area)"), from lessons.json
+  const phase = (() => {
+    const el = document.createElement('div');
+    el.className = 'gg-phase';
+    screen.appendChild(el);
+    let timer = 0, held = false;
+    function show(ms = 4500) {
+      const st = list[index] || {};
+      el.textContent = st.phase || st.title || ''; // textContent, not innerHTML
+      el.classList.add('is-shown');
+      clearTimeout(timer);
+      if (!held) timer = setTimeout(() => el.classList.remove('is-shown'), ms);
+    }
+    // hold(true) keeps it visible (mouse over the box); hold(false) lets it fade shortly after
+    function hold(on) {
+      held = on;
+      show(on ? undefined : 1500);
+    }
+    return { show, hold, el };
+  })();
 
   // Accepts a number (0, 1, 2), a station id ('backyard') or a title ('The Back Yard')
   function indexOf(ref) {
@@ -484,6 +507,7 @@ export function createScenes(container, stations, options = {}) {
         if (e && e.target !== track) return;
         clearTimeout(fallback);
         track.removeEventListener('transitionend', done);
+        phase.show();
         resolve(index);
       };
       const fallback = setTimeout(done, DURATION + 500); // in case transitionend never fires
@@ -1134,7 +1158,7 @@ export function createScenes(container, stations, options = {}) {
   const current = () => index;
   const stage = () => stageEl; // same stage for every station, so characters never leave the screen
 
-  return { ready, goTo, travel, carry, power, powerDots, next, prev, current, stage, addTruck, stations: () => list };
+  return { ready, goTo, travel, carry, power, powerDots, next, prev, current, stage, addTruck, phase, stations: () => list };
 }
 
 export default createScenes;

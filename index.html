@@ -124,6 +124,9 @@
         await equipWand(cat);
         enableDozing(cat, { after: 15000 });
         const dots = scenes.powerDots(cat);
+        // Hovering the box shows which Git area it is in
+        box.el.addEventListener('pointerenter', () => scenes.phase.hold(true));
+        box.el.addEventListener('pointerleave', () => scenes.phase.hold(false));
         const dock = stations.find(s => s.id === 'charging');
         const truck = dock ? scenes.addTruck(dock.id, { gpsLabel: dock.gpsLabel }) : null;
 
@@ -237,7 +240,7 @@
 
             const input = cmd.el.querySelector('input');
             dots.clear();
-            input.addEventListener('input', () => dots.set(input.value.trim().length));
+            input.addEventListener('input', () => { dots.set(input.value.trim().length); scenes.phase.show(); });
             input.placeholder = ui.placeholder;
             const hintBtn = document.createElement('button');
             hintBtn.type = 'button';
