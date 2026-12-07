@@ -8,9 +8,11 @@
 //   await scenes.ready;
 //   await scenes.travel('backyard', cat, box.el); // the cat walks, the box hops along, the world scrolls
 //   await scenes.goTo('backyard');         // or just scroll, without the cat
+//   await scenes.carry('backyard', cat, box.el); // the gold beam lifts the box and carries it while the cat walks
+//   await scenes.power(cat, box.el, ok);   // a single beam: gold makes the box glow, red fizzles and shakes it
 //
 //   const truck = scenes.addTruck('charging', { gpsLabel }); // put the truck at a station (label text from lessons.json)
-//   await truck.setGPS(url, { caster: cat });           // the cat casts a cyan spell that switches on the GPS
+//   await truck.setGPS(url, { caster: cat });           // the cat casts a gold spell that switches on the GPS
 //   await truck.load(box.el, { caster: cat });          // the cat raises the box with its wand and lowers it onto the truck
 //   await truck.drive();                                // the truck drives off with the box
 //   truck.reset();                                      // truck and box come back (for retries)
@@ -91,6 +93,14 @@ const CSS = `
     border-radius: 50%; pointer-events: none; z-index: 3; background: #e9fdff;
     box-shadow: 0 0 6px 3px var(--c), 0 0 18px 8px var(--c); }
   .gg-gps.flash { animation: gg-gps-flash .5s ease-out; }
+
+  /* The power beam (Kamehameha style): a glowing ray from the wand to the box */
+  .gg-beam { filter: drop-shadow(0 0 4px var(--c)) drop-shadow(0 0 12px var(--c)); }
+  .gg-beam path { fill: none; stroke-linecap: round; }
+  .gg-beam .gg-beam-glow { stroke: var(--c); stroke-width: 16; opacity: .55; }
+  .gg-beam .gg-beam-core { stroke: #fffbe8; stroke-width: 5; }
+  .gg-beam circle { fill: #fffbe8; stroke: var(--c); stroke-width: 4; }
+  .gg-held { filter: drop-shadow(0 0 8px var(--c, #f5c142)) drop-shadow(0 0 18px var(--c, #f5c142)) !important; }
 
   /* The separate wand (wand-*.svg), attached to the cat's hand */
   .gg-wand #wand-glow { transition: opacity .25s; }
@@ -520,6 +530,271 @@ export function createScenes(container, stations, options = {}) {
     return arrived;
   }
 
+  // ---- Spells shared by the truck and the power beam ----
+  // Levitation timing, shared by the wand and the box so they move together:
+  // 0 → RISE the box lifts straight up · RISE → GLIDE it floats over the truck · GLIDE → 1 it lowers
+  const RISE = 0.32, GLIDE = 0.68, LEVITATE_MS = 2200;
+  const GOLD = '#f5c142';
+
+  // Starts a spell: the wand's gem glows in `color`, the hat floats up a little and glows,
+  // the cat trembles slightly from the effort and gets a soft aura. Returns stop().
+  function spellOn(cat, color) {
+    const svg = cat && (cat.svg || cat.el.querySelector('svg'));
+    if (!svg) return { svg: null, part: () => null, stop() {} };
+    const part = (id) => (cat.part ? cat.part(id) : svg.querySelector('#' + id));
+    const wand = cat._ggWand || null;
+    // Wakes the cat first if it was dozing
+    if (cat._ggWake) cat._ggWake();
+    // The hat floats up off the head and glows in the spell's colour
+    const hat = part('hat');
+    const hatGlow = `drop-shadow(0 0 4px ${color}) drop-shadow(0 0 10px ${color})`;
+    const hatUp = hat && hat.animate([
+      { transform: 'translateY(0)', filter: 'none' },
+      { transform: 'translateY(-10px)', filter: hatGlow }
+    ], { duration: 380, easing: 'cubic-bezier(.3, 1.4, .6, 1)', fill: 'forwards' });
+    const hatBob = hat && hat.animate([{ translate: '0 0' }, { translate: '0 -2px' }, { translate: '0 0' }],
+      { duration: 900, delay: 380, iterations: Infinity, easing: 'ease-in-out' });
+    if (wand) wand.setSpell(color);
+    const orbs = wand ? [] : ['staff-orb', 'staff-orb-ring'].map(part).filter(Boolean);
+    const saved = orbs.map((o) => o.getAttribute('style'));
+    orbs.forEach((o) => {
+      o.style.fill = o.id === 'staff-orb' ? color : 'none';
+      o.style.stroke = o.id === 'staff-orb-ring' ? color : '';
+      o.style.filter = `drop-shadow(0 0 4px ${color}) drop-shadow(0 0 10px ${color})`;
+    });
+    const pulse = orbs[0] && orbs[0].animate([{ opacity: 1 }, { opacity: 0.7 }, { opacity: 1 }],
+      { duration: 500, iterations: Infinity });
+    // A slight tremble from the strain of holding the spell
+    const tremble = svg.animate([
+      { transform: 'translate(0, 0) rotate(0deg)' },
+      { transform: 'translate(-0.5px, 0.25px) rotate(-0.3deg)' },
+      { transform: 'translate(0.4px, -0.2px) rotate(0.25deg)' },
+      { transform: 'translate(0, 0) rotate(0deg)' }
+    ], { duration: 340, iterations: Infinity });
+    // A soft aura around the whole cat, in the spell's colour, pulsing gently
+    const aura = svg.animate([
+      { filter: `drop-shadow(0 0 3px ${color}) drop-shadow(0 0 8px ${color}55)` },
+      { filter: `drop-shadow(0 0 5px ${color}) drop-shadow(0 0 14px ${color}88)` },
+      { filter: `drop-shadow(0 0 3px ${color}) drop-shadow(0 0 8px ${color}55)` }
+    ], { duration: 900, iterations: Infinity });
+    return {
+      svg, part, wand,
+      source: wand ? wand.gem : part('staff-orb'), // where spells come out of
+      stop() {
+        if (wand) wand.setSpell(null);
+        if (hat) {
+          hatBob.cancel();
+          hat.animate([
+            { transform: 'translateY(-10px)', filter: hatGlow },
+            { transform: 'translateY(0)', filter: 'none' }
+          ], { duration: 320, easing: 'ease-in' });
+          hatUp.cancel();
+        }
+        if (cat._ggPoke) cat._ggPoke();
+        if (pulse) pulse.cancel();
+        tremble.cancel();
+        aura.cancel();
+        orbs.forEach((o, k) => (saved[k] == null ? o.removeAttribute('style') : o.setAttribute('style', saved[k])));
+      }
+    };
+  }
+
+  // The arm holding the wand: the new wand's paw, or C1's staff arm without it
+  const armOf = (spell) => (spell.wand ? spell.wand.arm : 'arm-staff');
+  const liftOf = (spell) => (spell.wand ? spell.wand.raise : 50);
+
+  // Raise the wand (fill: forwards keeps it up) or bring it back down
+  function wandUp(spell, ms = 450) {
+    const ease = 'ease-out';
+    return [
+      spell.part(armOf(spell))?.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${liftOf(spell)}deg)` }],
+        { duration: ms, easing: ease, fill: 'forwards' }),
+      spell.part('staff')?.animate([{ transform: 'translate(0px, 0px)' }, { transform: 'translate(9px, -35px) rotate(6deg)' }],
+        { duration: ms, easing: ease, fill: 'forwards' })
+    ].filter(Boolean);
+  }
+  async function wandDown(spell, ups, ms = 350) {
+    const downs = [
+      spell.part(armOf(spell))?.animate([{ transform: `rotate(${liftOf(spell)}deg)` }, { transform: 'rotate(0deg)' }],
+        { duration: ms, easing: 'ease-in-out' }),
+      spell.part('staff')?.animate([{ transform: 'translate(9px, -35px) rotate(6deg)' }, { transform: 'translate(0px, 0px)' }],
+        { duration: ms, easing: 'ease-in-out' })
+    ].filter(Boolean);
+    ups.forEach((a) => a.cancel());
+    await Promise.all(downs.map((a) => finished(a, ms)));
+  }
+
+  // A glowing bolt flies along an arc from the wand's orb to a target element
+  async function bolt(spell, target, color) {
+    const orb = spell.source;
+    if (!orb || !target) return;
+    const sc = screen.getBoundingClientRect();
+    const o = orb.getBoundingClientRect();
+    const t = target.getBoundingClientRect();
+    const x0 = o.left + o.width / 2 - sc.left, y0 = o.top + o.height / 2 - sc.top;
+    const x1 = t.left + t.width / 2 - sc.left, y1 = t.top + t.height / 2 - sc.top;
+    const b = document.createElement('div');
+    b.className = 'gg-bolt';
+    b.style.setProperty('--c', color);
+    screen.appendChild(b);
+    const peak = Math.min(y0, y1) - sc.height * 0.12;
+    await finished(b.animate([
+      { transform: `translate(${x0}px, ${y0}px) scale(.4)`, opacity: 0 },
+      { transform: `translate(${x0}px, ${y0}px) scale(1)`, opacity: 1, offset: 0.12 },
+      { transform: `translate(${(x0 + x1) / 2}px, ${peak}px) scale(1.15)`, offset: 0.55 },
+      { transform: `translate(${x1}px, ${y1}px) scale(.6)`, opacity: 0.9 }
+    ], { duration: 650, easing: 'ease-in-out' }), 650);
+    b.remove();
+  }
+
+  // The wand raises with the box, follows it, and lowers with it (gold spell)
+  function levitateWand(cat, boxEl) {
+    const spell = spellOn(cat, GOLD);
+    if (!spell.svg) return () => {};
+    if (spell.wand) {
+      spell.wand.aimAt(boxEl); // the wand keeps pointing at the box
+      ring(spell.source, GOLD);
+    }
+    const ease = 'ease-in-out';
+    const anims = [];
+    const arm = spell.part(armOf(spell));
+    const up = liftOf(spell);
+    const staff = spell.part('staff');
+    if (arm) anims.push(arm.animate([
+      { transform: 'rotate(0deg)', easing: ease },
+      { transform: `rotate(${up}deg)`, offset: RISE, easing: ease },          // raise the wand
+      { transform: `rotate(${up * 0.88}deg)`, offset: GLIDE, easing: ease },  // hold it up while the box glides
+      { transform: 'rotate(0deg)' }                                 // lower it with the box
+    ], { duration: LEVITATE_MS }));
+    if (staff) anims.push(staff.animate([
+      { transform: 'translate(0px, 0px) rotate(0deg)', easing: ease },
+      { transform: 'translate(9px, -35px) rotate(0deg)', offset: RISE, easing: ease },
+      { transform: 'translate(8px, -31px) rotate(9deg)', offset: GLIDE, easing: ease }, // points after the box
+      { transform: 'translate(0px, 0px) rotate(0deg)' }
+    ], { duration: LEVITATE_MS }));
+    return () => {
+      if (spell.wand) spell.wand.rest();
+      anims.forEach((a) => a.cancel());
+      spell.stop();
+    };
+  }
+
+  // ---- The power beam: gold carries the box, red fizzles when a command is wrong ----
+  const RED = '#f2555a';
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // A ray from the wand's gem to the target that follows both every frame.
+  // reach < 1 makes it stop short (a failed spell). Returns { stop() }.
+  function beam(spell, target, color, { reach = 1 } = {}) {
+    const from = spell.source;
+    if (!from || !target) return { stop: async () => {} };
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('class', 'gg-beam');
+    g.style.setProperty('--c', color);
+    const mk = (tag, cls) => { const e = document.createElementNS(SVG_NS, tag); if (cls) e.setAttribute('class', cls); g.appendChild(e); return e; };
+    const glow = mk('path', 'gg-beam-glow');
+    const core = mk('path', 'gg-beam-core');
+    const orb = mk('circle');
+    const hit = mk('circle');
+    fx.appendChild(g);
+    [glow, core].forEach((p) => {
+      p.setAttribute('pathLength', '1');
+      p.style.strokeDasharray = `${reach} 2`;
+      p.animate([{ strokeDashoffset: reach }, { strokeDashoffset: 0 }], { duration: 260, easing: 'ease-out' });
+    });
+    hit.style.opacity = reach < 1 ? 0 : 1;
+    let alive = true;
+    const t0 = performance.now();
+    (function frame(now) {
+      if (!alive) return;
+      const a = local(from), b = local(target);
+      const t = (now - t0) / 1000;
+      const wob = Math.sin(t * 40) * 2.5; // a crackling, living ray
+      const mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - 24 + wob;
+      const d = `M${a.x} ${a.y} Q${mx} ${my} ${b.x} ${b.y}`;
+      glow.setAttribute('d', d);
+      core.setAttribute('d', d);
+      glow.style.strokeWidth = 14 + Math.sin(t * 25) * 4;
+      orb.setAttribute('cx', a.x); orb.setAttribute('cy', a.y); orb.setAttribute('r', 7 + Math.sin(t * 30) * 2);
+      hit.setAttribute('cx', b.x); hit.setAttribute('cy', b.y); hit.setAttribute('r', 10 + Math.sin(t * 22) * 3);
+      requestAnimationFrame(frame);
+    })(t0);
+    return {
+      async stop() {
+        await finished(g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250 }), 250);
+        alive = false;
+        g.remove();
+      }
+    };
+  }
+
+  // Charge up, aim, and fire the beam at the target. ok = gold power, !ok = red fizzle.
+  // Returns release(): call it to end the spell (lets the caller keep the beam on while things move).
+  async function fire(cat, target, ok) {
+    const color = ok ? GOLD : RED;
+    const spell = spellOn(cat, color);
+    if (!spell.svg) return async () => {};
+    const ups = wandUp(spell);
+    if (spell.wand) {
+      await spell.wand.swirl();
+      spell.wand.aimAt(target);
+      await pause(200);
+    } else {
+      await pause(400);
+    }
+    ring(spell.source, color);
+    const ray = beam(spell, target, color, { reach: ok ? 1 : 0.55 });
+    return async () => {
+      await ray.stop();
+      if (spell.wand) spell.wand.rest();
+      await wandDown(spell, ups);
+      spell.stop();
+    };
+  }
+
+  // A single zap: gold makes the box glow, red fizzles out halfway and shakes the box.
+  // onHit() runs the moment the beam reaches the box (e.g. to change how the box looks).
+  async function power(cat, boxEl, ok, onHit) {
+    const release = await fire(cat, boxEl, ok);
+    if (onHit) onHit();
+    boxEl.style.setProperty('--c', ok ? GOLD : RED);
+    if (ok) {
+      boxEl.classList.add('gg-held');
+      await finished(boxEl.animate([
+        { transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-6%) scale(1.06)' }, { transform: 'translateY(0) scale(1)' }
+      ], { duration: 700, easing: 'ease-in-out' }), 700);
+      boxEl.classList.remove('gg-held');
+    } else {
+      const s = stageEl.getBoundingClientRect(), r = boxEl.getBoundingClientRect();
+      for (let k = 0; k < 4; k++) puff(stageEl, r.left - s.left + r.width / 2 - r.width * 0.5, r.top - s.top + r.height * 0.4, { dx: -20 + k * 12, dy: -26, spark: true, ms: 600 });
+      await finished(boxEl.animate([
+        { transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' },
+        { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }
+      ], { duration: 450 }), 450);
+    }
+    await release();
+  }
+
+  // The gold beam lifts the box and carries it while the cat walks to another room.
+  async function carry(ref, cat, boxEl, onHit) {
+    const release = await fire(cat, boxEl, true);
+    if (onHit) onHit();
+    boxEl.style.setProperty('--c', GOLD);
+    boxEl.classList.add('gg-held');
+    const lift = boxEl.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-28%)' }],
+      { duration: 500, easing: 'ease-out', fill: 'forwards' });
+    await finished(lift, 500);
+    const bob = boxEl.animate([{ translate: '0 0' }, { translate: '0 -4%' }, { translate: '0 0' }],
+      { duration: 900, iterations: Infinity, easing: 'ease-in-out' });
+    await travel(ref, cat);
+    bob.cancel();
+    await finished(boxEl.animate([{ transform: 'translateY(-28%)' }, { transform: 'translateY(0)' }],
+      { duration: 450, easing: 'ease-in' }), 450);
+    lift.cancel();
+    boxEl.classList.remove('gg-held');
+    await release();
+  }
+
   // ---- The truck (stations 8 and 9) ----
   function addTruck(ref, truckOptions = {}) {
     const i = Math.max(0, indexOf(ref));
@@ -567,7 +842,7 @@ export function createScenes(container, stations, options = {}) {
     artReady.then(startIdle);
 
     // Show the remote link on the GPS screen, typed in like a real navigator ('' hides it).
-    // With { caster: cat } the cat casts a cyan spell from its wand that switches the GPS on.
+    // With { caster: cat } the cat casts a gold spell from its wand that switches the GPS on.
     let typing = 0;
     async function setGPS(url, { caster } = {}) {
       const text = String(url || '').replace(/^https?:\/\//, '');
@@ -578,17 +853,17 @@ export function createScenes(container, stations, options = {}) {
       if (caster) {
         await artReady;
         gps.hidden = true;
-        spell = spellOn(caster, CYAN);
+        spell = spellOn(caster, GOLD);
         ups = wandUp(spell);
         if (spell.wand) {
           await spell.wand.swirl();            // a flourish…
           spell.wand.aimAt(gps);               // …then point at the truck
           await new Promise((r) => setTimeout(r, 260));
-          ring(spell.source, CYAN);
+          ring(spell.source, GOLD);
         } else {
           await new Promise((r) => setTimeout(r, 450));
         }
-        await bolt(spell, gps, CYAN);
+        await bolt(spell, gps, GOLD);
         gps.classList.remove('flash');
         void gps.offsetWidth; // restart the flash animation
         gps.classList.add('flash');
@@ -610,154 +885,6 @@ export function createScenes(container, stations, options = {}) {
       }
       gpsUrl.classList.remove('typing');
       await done(); // the wand comes down once the link is in
-    }
-
-    // Levitation timing, shared by the wand and the box so they move together:
-    // 0 → RISE the box lifts straight up · RISE → GLIDE it floats over the truck · GLIDE → 1 it lowers
-    const RISE = 0.32, GLIDE = 0.68, LEVITATE_MS = 2200;
-    const GOLD = '#f5c142', CYAN = '#5fc3cf';
-
-    // Starts a spell: the wand's gem glows in `color`, the hat floats up a little and glows,
-    // the cat trembles slightly from the effort and gets a soft aura. Returns stop().
-    function spellOn(cat, color) {
-      const svg = cat && (cat.svg || cat.el.querySelector('svg'));
-      if (!svg) return { svg: null, part: () => null, stop() {} };
-      const part = (id) => (cat.part ? cat.part(id) : svg.querySelector('#' + id));
-      const wand = cat._ggWand || null;
-      // Wakes the cat first if it was dozing
-      if (cat._ggWake) cat._ggWake();
-      // The hat floats up off the head and glows in the spell's colour
-      const hat = part('hat');
-      const hatGlow = `drop-shadow(0 0 4px ${color}) drop-shadow(0 0 10px ${color})`;
-      const hatUp = hat && hat.animate([
-        { transform: 'translateY(0)', filter: 'none' },
-        { transform: 'translateY(-10px)', filter: hatGlow }
-      ], { duration: 380, easing: 'cubic-bezier(.3, 1.4, .6, 1)', fill: 'forwards' });
-      const hatBob = hat && hat.animate([{ translate: '0 0' }, { translate: '0 -2px' }, { translate: '0 0' }],
-        { duration: 900, delay: 380, iterations: Infinity, easing: 'ease-in-out' });
-      if (wand) wand.setSpell(color);
-      const orbs = wand ? [] : ['staff-orb', 'staff-orb-ring'].map(part).filter(Boolean);
-      const saved = orbs.map((o) => o.getAttribute('style'));
-      orbs.forEach((o) => {
-        o.style.fill = o.id === 'staff-orb' ? color : 'none';
-        o.style.stroke = o.id === 'staff-orb-ring' ? color : '';
-        o.style.filter = `drop-shadow(0 0 4px ${color}) drop-shadow(0 0 10px ${color})`;
-      });
-      const pulse = orbs[0] && orbs[0].animate([{ opacity: 1 }, { opacity: 0.7 }, { opacity: 1 }],
-        { duration: 500, iterations: Infinity });
-      // A slight tremble from the strain of holding the spell
-      const tremble = svg.animate([
-        { transform: 'translate(0, 0) rotate(0deg)' },
-        { transform: 'translate(-0.5px, 0.25px) rotate(-0.3deg)' },
-        { transform: 'translate(0.4px, -0.2px) rotate(0.25deg)' },
-        { transform: 'translate(0, 0) rotate(0deg)' }
-      ], { duration: 340, iterations: Infinity });
-      // A soft aura around the whole cat, in the spell's colour, pulsing gently
-      const aura = svg.animate([
-        { filter: `drop-shadow(0 0 3px ${color}) drop-shadow(0 0 8px ${color}55)` },
-        { filter: `drop-shadow(0 0 5px ${color}) drop-shadow(0 0 14px ${color}88)` },
-        { filter: `drop-shadow(0 0 3px ${color}) drop-shadow(0 0 8px ${color}55)` }
-      ], { duration: 900, iterations: Infinity });
-      return {
-        svg, part, wand,
-        source: wand ? wand.gem : part('staff-orb'), // where spells come out of
-        stop() {
-          if (wand) wand.setSpell(null);
-          if (hat) {
-            hatBob.cancel();
-            hat.animate([
-              { transform: 'translateY(-10px)', filter: hatGlow },
-              { transform: 'translateY(0)', filter: 'none' }
-            ], { duration: 320, easing: 'ease-in' });
-            hatUp.cancel();
-          }
-          if (cat._ggPoke) cat._ggPoke();
-          if (pulse) pulse.cancel();
-          tremble.cancel();
-          aura.cancel();
-          orbs.forEach((o, k) => (saved[k] == null ? o.removeAttribute('style') : o.setAttribute('style', saved[k])));
-        }
-      };
-    }
-
-    // The arm holding the wand: the new wand's paw, or C1's staff arm without it
-    const armOf = (spell) => (spell.wand ? spell.wand.arm : 'arm-staff');
-    const liftOf = (spell) => (spell.wand ? spell.wand.raise : 50);
-
-    // Raise the wand (fill: forwards keeps it up) or bring it back down
-    function wandUp(spell, ms = 450) {
-      const ease = 'ease-out';
-      return [
-        spell.part(armOf(spell))?.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${liftOf(spell)}deg)` }],
-          { duration: ms, easing: ease, fill: 'forwards' }),
-        spell.part('staff')?.animate([{ transform: 'translate(0px, 0px)' }, { transform: 'translate(9px, -35px) rotate(6deg)' }],
-          { duration: ms, easing: ease, fill: 'forwards' })
-      ].filter(Boolean);
-    }
-    async function wandDown(spell, ups, ms = 350) {
-      const downs = [
-        spell.part(armOf(spell))?.animate([{ transform: `rotate(${liftOf(spell)}deg)` }, { transform: 'rotate(0deg)' }],
-          { duration: ms, easing: 'ease-in-out' }),
-        spell.part('staff')?.animate([{ transform: 'translate(9px, -35px) rotate(6deg)' }, { transform: 'translate(0px, 0px)' }],
-          { duration: ms, easing: 'ease-in-out' })
-      ].filter(Boolean);
-      ups.forEach((a) => a.cancel());
-      await Promise.all(downs.map((a) => finished(a, ms)));
-    }
-
-    // A glowing bolt flies along an arc from the wand's orb to a target element
-    async function bolt(spell, target, color) {
-      const orb = spell.source;
-      if (!orb || !target) return;
-      const sc = screen.getBoundingClientRect();
-      const o = orb.getBoundingClientRect();
-      const t = target.getBoundingClientRect();
-      const x0 = o.left + o.width / 2 - sc.left, y0 = o.top + o.height / 2 - sc.top;
-      const x1 = t.left + t.width / 2 - sc.left, y1 = t.top + t.height / 2 - sc.top;
-      const b = document.createElement('div');
-      b.className = 'gg-bolt';
-      b.style.setProperty('--c', color);
-      screen.appendChild(b);
-      const peak = Math.min(y0, y1) - sc.height * 0.12;
-      await finished(b.animate([
-        { transform: `translate(${x0}px, ${y0}px) scale(.4)`, opacity: 0 },
-        { transform: `translate(${x0}px, ${y0}px) scale(1)`, opacity: 1, offset: 0.12 },
-        { transform: `translate(${(x0 + x1) / 2}px, ${peak}px) scale(1.15)`, offset: 0.55 },
-        { transform: `translate(${x1}px, ${y1}px) scale(.6)`, opacity: 0.9 }
-      ], { duration: 650, easing: 'ease-in-out' }), 650);
-      b.remove();
-    }
-
-    // The wand raises with the box, follows it, and lowers with it (gold spell)
-    function levitateWand(cat, boxEl) {
-      const spell = spellOn(cat, GOLD);
-      if (!spell.svg) return () => {};
-      if (spell.wand) {
-        spell.wand.aimAt(boxEl); // the wand keeps pointing at the box
-        ring(spell.source, GOLD);
-      }
-      const ease = 'ease-in-out';
-      const anims = [];
-      const arm = spell.part(armOf(spell));
-      const up = liftOf(spell);
-      const staff = spell.part('staff');
-      if (arm) anims.push(arm.animate([
-        { transform: 'rotate(0deg)', easing: ease },
-        { transform: `rotate(${up}deg)`, offset: RISE, easing: ease },          // raise the wand
-        { transform: `rotate(${up * 0.88}deg)`, offset: GLIDE, easing: ease },  // hold it up while the box glides
-        { transform: 'rotate(0deg)' }                                 // lower it with the box
-      ], { duration: LEVITATE_MS }));
-      if (staff) anims.push(staff.animate([
-        { transform: 'translate(0px, 0px) rotate(0deg)', easing: ease },
-        { transform: 'translate(9px, -35px) rotate(0deg)', offset: RISE, easing: ease },
-        { transform: 'translate(8px, -31px) rotate(9deg)', offset: GLIDE, easing: ease }, // points after the box
-        { transform: 'translate(0px, 0px) rotate(0deg)' }
-      ], { duration: LEVITATE_MS }));
-      return () => {
-        if (spell.wand) spell.wand.rest();
-        anims.forEach((a) => a.cancel());
-        spell.stop();
-      };
     }
 
     // The box goes from the stage onto the truck bed.
@@ -848,7 +975,14 @@ export function createScenes(container, stations, options = {}) {
       gone: el.dataset.gone === 'true'
     });
 
-    return { el, ready: artReady, setGPS, load, drive, reset, state };
+    // Flash the GPS screen (git remote -v: show me the address)
+    function flash() {
+      gps.classList.remove('flash');
+      void gps.offsetWidth;
+      gps.classList.add('flash');
+    }
+
+    return { el, ready: artReady, setGPS, load, drive, reset, state, flash };
   }
 
   const next = () => goTo(index + 1);
@@ -856,7 +990,7 @@ export function createScenes(container, stations, options = {}) {
   const current = () => index;
   const stage = () => stageEl; // same stage for every station, so characters never leave the screen
 
-  return { ready, goTo, travel, next, prev, current, stage, addTruck, stations: () => list };
+  return { ready, goTo, travel, carry, power, next, prev, current, stage, addTruck, stations: () => list };
 }
 
 export default createScenes;

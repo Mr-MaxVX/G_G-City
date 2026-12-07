@@ -1,52 +1,76 @@
-
 <svg xmlns="http://www.w3.org/2000/svg"
      viewBox="0 0 200 200"
      width="100%"
-     height="100%">
+     height="100%"
+     overflow="visible">
 
-  <!-- Main box body: Always visible -->
+  <!-- Layers with data-show appear only in the listed box states (box.js switches them).
+       States: empty, initialized, staged, committed, pushed -->
+
+  <!-- Hiding spell sparkles: only while the box is hidden -->
+  <g id="box-sparkles" data-show="empty" fill="#cfe8ff">
+    <path d="M30 70 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z"/>
+    <path d="M172 100 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z"/>
+    <path d="M150 50 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z"/>
+  </g>
+
+  <!-- Open lid (behind the box): initialized and staged -->
+  <g id="box-lid-open" data-show="initialized staged">
+    <polygon points="35,72 22,30 178,30 165,72" fill="#a67343" stroke="#5c3a1e" stroke-width="4" stroke-linejoin="round"/>
+    <line x1="40" y1="52" x2="160" y2="52" stroke="#8a5c33" stroke-width="3"/>
+  </g>
+
+  <!-- Files peeking out of the box: staged -->
+  <g id="box-files" data-show="staged" stroke="#5c5c5c" stroke-width="2">
+    <rect x="58" y="44" width="30" height="40" rx="2" fill="#fffdf4" transform="rotate(-10 73 64)"/>
+    <rect x="86" y="38" width="30" height="44" rx="2" fill="#ffffff"/>
+    <rect x="114" y="46" width="30" height="38" rx="2" fill="#fff8e1" transform="rotate(9 129 65)"/>
+    <g stroke="#b0b0b0" stroke-width="2">
+      <line x1="92" y1="48" x2="110" y2="48"/>
+      <line x1="92" y1="55" x2="110" y2="55"/>
+      <line x1="92" y1="62" x2="104" y2="62"/>
+    </g>
+  </g>
+
+  <!-- Main box body: always visible -->
   <g id="box-base">
-    <rect x="40" y="80" width="120" height="90"
-          fill="#c28e5c"
-          stroke="#5c3a1e"
-          stroke-width="4"/>
+    <rect x="40" y="80" width="120" height="90" rx="3" fill="#c28e5c" stroke="#5c3a1e" stroke-width="4"/>
+    <g stroke="#a8784a" stroke-width="2">
+      <line x1="44" y1="110" x2="156" y2="110"/>
+      <line x1="44" y1="140" x2="156" y2="140"/>
+    </g>
   </g>
 
-  <!-- Closed lid: Only when state = empty -->
-  <g id="box-lid-closed" data-show="empty">
-    <rect x="35" y="65" width="130" height="20"
-          fill="#a67343"
-          stroke="#5c3a1e"
-          stroke-width="4"/>
+  <!-- Inside of the open box: initialized and staged -->
+  <g id="box-inside" data-show="initialized staged">
+    <rect x="44" y="72" width="112" height="12" fill="#4a2e16"/>
   </g>
 
-  <!-- Open lid and sticker: Only when state = initialized -->
-  <g id="box-lid-open" data-show="initialized">
+  <!-- Closed lid: empty, committed and pushed -->
+  <g id="box-lid-closed" data-show="empty committed pushed">
+    <rect x="35" y="66" width="130" height="20" rx="3" fill="#a67343" stroke="#5c3a1e" stroke-width="4"/>
+  </g>
 
-    <!-- Open lid -->
-    <polygon points="35,65 20,25 180,25 165,65"
-             fill="#a67343"
-             stroke="#5c3a1e"
-             stroke-width="4"/>
+  <!-- Packing tape over the lid: committed and pushed -->
+  <g id="box-tape" data-show="committed pushed">
+    <rect x="90" y="64" width="20" height="50" fill="#e8c46a" stroke="#b8923a" stroke-width="2"/>
+  </g>
 
-    <!-- Inside of box -->
-    <rect x="45" y="65" width="110" height="15"
-          fill="#4a2e16"/>
-
-    <!-- Sticker -->
-    <rect x="70" y="110" width="60" height="30"
-          fill="#ffffff"
-          stroke="#333333"
-          stroke-width="2"/>
-
-    <!-- Dynamic label -->
+  <!-- Sticker with the label (".git", then the commit message) -->
+  <g id="box-sticker" data-show="initialized staged committed pushed">
+    <rect x="52" y="118" width="96" height="30" rx="4" fill="#ffffff" stroke="#333333" stroke-width="2"/>
     <text id="box-label"
-          x="100" y="130"
-          font-family="monospace"
-          font-size="14"
+          x="100" y="138"
+          font-family="ui-monospace, Menlo, Consolas, monospace"
+          font-size="13"
           font-weight="bold"
           text-anchor="middle"
           fill="#333333">.git</text>
+  </g>
 
+  <!-- GitHub badge: pushed -->
+  <g id="box-github" data-show="pushed">
+    <circle cx="160" cy="80" r="20" fill="#24292f" stroke="#ffffff" stroke-width="3"/>
+    <path d="M150 80 l7 7 13 -14" fill="none" stroke="#5fd38d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>

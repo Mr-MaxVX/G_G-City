@@ -1,98 +1,251 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>G&G City</title>
+    <title>G&amp;G City</title>
     <style>
-        .gg-stage .gg-cat { width: 17%; }
+        body { margin: 0; padding: 16px; background: #15171b; color: #e9edf2; font: 15px system-ui, sans-serif; }
+        .wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 12px; }
+        header { display: flex; align-items: center; justify-content: space-between; }
+        h1 { margin: 0; font-size: 20px; color: #f5c142; }
+        button { font: 600 14px system-ui, sans-serif; padding: 7px 16px; border: 0; border-radius: 999px;
+            background: #f5c142; color: #1d2127; cursor: pointer; }
+        button.alt { background: #2a2f38; color: #e9edf2; border: 1px solid #3a414d; }
+        button:disabled { opacity: .4; cursor: default; }
+        .gg-stage .cat { width: 17%; }
         .gg-stage .gg-box { width: 15%; }
-        #command {
-            background-color: #1e1e1e;
-            color: #00ff00;
-            padding: 15px;
-            font-family: monospace;
-            min-height: 50px;
-            border: 2px solid #333;
-            border-radius: 5px;
-            margin-top: 10px;
-        }
+
+        #terminal { background: #1e1e1e; border: 2px solid #333; border-radius: 8px; padding: 10px 14px;
+            font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+        #log { max-height: 190px; overflow-y: auto; white-space: pre-wrap; margin-bottom: 8px; }
+        #log:empty { display: none; }
+        #log .cmd { color: #e9edf2; }
+        #log .cmd.ok::after { content: "  ✔"; color: #5fd38d; }
+        #log .cmd.fail { color: #f2555a; }
+        #log .cmd.fail::after { content: "  ✘"; }
+        #log .out { color: #9aa5b3; }
+        #log .chapter { color: #f5c142; margin-top: 6px; }
+        #controls { display: flex; gap: 8px; align-items: center; min-height: 38px; }
+        #controls .note { color: #9aa5b3; }
+        .gg-command { flex: 1; display: flex; gap: 8px; align-items: center; }
+        .gg-prompt { color: #5fd38d; font-weight: bold; }
+        .gg-command input { flex: 1; min-width: 0; padding: 7px 10px; background: #111; color: #00ff00;
+            border: 1px solid #444; border-radius: 6px; font: inherit; }
+        .gg-command input:focus { outline: 2px solid #f5c142; outline-offset: 1px; }
+        .gg-command input:disabled { opacity: .5; }
     </style>
 </head>
 <body>
-    <div id="screen"></div>
-    <div id="command"></div>
+    <div class="wrap">
+        <header>
+            <h1 id="title"></h1>
+            <button id="restart" class="alt" type="button"></button>
+        </header>
+        <div id="screen"></div>
+        <div id="terminal">
+            <div id="log" aria-live="polite"></div>
+            <div id="controls"></div>
+        </div>
+    </div>
 
-    <script type="module" src="scenes/scenes.js"></script>
-<script type="module" src="cat/cat.js"></script>
-<script type="module" src="box/box.js"></script>
-    <script>
+    <script type="module">
+        import { createScenes, equipWand, enableDozing } from './scenes/scenes.js';
+        import { createCat } from './cat/cat.js';
+        import { addSkills } from './cat/skills.js';
+        import { createBox, createCommandBox, commitMessage } from './box/box.js';
+
         const SAVE_KEY = 'gg-city-progress';
 
         function loadProgress() {
-            try { return Number(localStorage.getItem(SAVE_KEY)) || 0; } 
-            catch { return 0; }
+            try { return { step: 0, message: '', ...JSON.parse(localStorage.getItem(SAVE_KEY)) }; }
+            catch { return { step: 0, message: '' }; }
         }
 
-        function saveProgress(n) {
-            try { localStorage.setItem(SAVE_KEY, String(n)); } 
+        function saveProgress(p) {
+            try { localStorage.setItem(SAVE_KEY, JSON.stringify(p)); }
             catch {}
         }
 
-        async function start() {
-            const data = await fetch('data/lessons.json').then(r => r.json());
-            const stations = [...data.stations].sort((a, b) => a.order - b.order);
+        const data = await fetch('data/lessons.json').then(r => r.json());
+        const ui = data.ui;
+        const stations = [...data.stations].sort((a, b) => a.order - b.order);
+        const steps = stations.flatMap((st) =>
+            [...st.lessons].sort((a, b) => a.order - b.order).map(lesson => ({ station: st, lesson }))
+        );
 
-            const steps = stations.flatMap((st, s) =>
-                [...st.lessons].sort((a, b) => a.order - b.order).map(lesson => ({station: s, lesson}))
-            );
+        document.title = ui.title;
+        document.getElementById('title').textContent = ui.title;
+        const restartBtn = document.getElementById('restart');
+        restartBtn.textContent = ui.restart;
+        restartBtn.onclick = () => { saveProgress({ step: 0, message: '' }); location.reload(); };
 
-            const scenes = createScenes(document.getElementById('screen'), stations);
-            const cmdHost = document.getElementById('command');
-            const cat = createCat(scenes.stage(0));
-            const box = createBox(scenes.stage(0));
-
-            await Promise.all([cat.ready, box.ready]);
-
-            async function showStep(i) {
-                if (i >= steps.length) { 
-                    cmdHost.innerHTML = ''; 
-                    cat.say('أنهيت كل المحطات', 10);
-                    return; 
-                }
-
-                const { station, lesson } = steps[i];
-
-                if (scenes.current() != station) {
-                    cat.walk();
-                }
-                await scenes.goTo(station);
-                cat.idle();
-
-                scenes.stage(station).append(box.el, cat.el);
-                box.setState(lesson.boxStateBefore);
-                cat.say(lesson.cat.intro + '\n' + lesson.cat.task, 0);
-                cmdHost.innerHTML = '';
-
-                createCommandBox(cmdHost, lesson, async result => {
-                    await cat.charge();
-                    await cat.spell(result.ok);
-                    cat.say(result.feedback, 0);
-                    
-                    if (!result.ok) return;
-                    
-                    box.setState(lesson.boxStateAfter);
-                    if (lesson.boxLabel) box.setLabel(lesson.boxLabel);
-                    
-                    saveProgress(i + 1);
-                    setTimeout(() => showStep(i + 1), 2500);
-                }, data.matching).focus();
-            }
-
-            showStep(loadProgress());
+        const logEl = document.getElementById('log');
+        const controls = document.getElementById('controls');
+        function log(text, cls) {
+            const line = document.createElement('div');
+            line.className = cls;
+            line.textContent = text;
+            logEl.appendChild(line);
+            logEl.scrollTop = logEl.scrollHeight;
         }
 
-        start();
+        // A single button (Continue, Wake up...) in the command bar; resolves when pressed
+        function button(label, cls = '') {
+            controls.innerHTML = '';
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = cls;
+            b.textContent = label;
+            controls.appendChild(b);
+            b.focus();
+            return new Promise(resolve => b.addEventListener('click', () => resolve(), { once: true }));
+        }
+
+        const fill = (text, values) => String(text || '').replace(/\{(\w+)\}/g, (m, k) => values[k] ?? m);
+
+        const scenes = createScenes(document.getElementById('screen'), stations);
+        await scenes.ready;
+        const stage = scenes.stage();
+        const cat = createCat(stage, { addSkills });
+        const box = createBox(stage);
+        await Promise.all([cat.ready, box.ready]);
+        await equipWand(cat);
+        enableDozing(cat, { after: 15000 });
+        const dock = stations.find(s => s.id === 'charging');
+        const truck = dock ? scenes.addTruck(dock.id, { gpsLabel: dock.gpsLabel }) : null;
+
+        let progress = loadProgress();
+
+        // Where the story stands before step i: which room, how the box looks, what's on its sticker
+        function stateBefore(i) {
+            let room = stations[0].id, label = '', gps = false;
+            for (const { lesson } of steps.slice(0, i)) {
+                if (lesson.moveTo) room = lesson.moveTo;
+                if (lesson.boxLabel) label = fill(lesson.boxLabel, { message: progress.message });
+                if (lesson.effect === 'truck-gps-on') gps = true;
+            }
+            const boxState = i < steps.length ? steps[i].lesson.boxStateBefore : steps[steps.length - 1].lesson.boxStateAfter;
+            return { room, label, gps, boxState };
+        }
+
+        async function opening() {
+            box.setState('empty');
+            cat.svg.dataset.mood = 'lazy';
+            cat.say(data.intro.sleeping);
+            controls.innerHTML = `<span class="note"></span>`;
+            controls.firstChild.textContent = ui.wakePrompt;
+            await new Promise(resolve => {
+                const wake = () => { document.removeEventListener('pointerdown', wake); document.removeEventListener('keydown', wake); resolve(); };
+                document.addEventListener('pointerdown', wake);
+                document.addEventListener('keydown', wake);
+            });
+            cat.mood('happy');
+            cat.el.animate([{ translate: '0 0' }, { translate: '0 -12%' }, { translate: '0 0' }], { duration: 500, easing: 'ease-out' });
+            for (const line of data.intro.lines) {
+                cat.say(line);
+                await button(ui.continue);
+            }
+            cat.mood('normal');
+        }
+
+        async function finish() {
+            controls.innerHTML = '';
+            cat.say(data.finishMessage);
+            await scenes.power(cat, box.el, true);
+            cat.mood('happy');
+            await button(ui.restart, 'alt');
+            restartBtn.click();
+        }
+
+        function showStep(i) {
+            if (i >= steps.length) return finish();
+            const { station, lesson } = steps[i];
+            if (i === 0 || steps[i - 1].station !== station) log(`── ${station.title} ──`, 'chapter');
+
+            const prompt = lesson.cat.intro + '\n\n' + lesson.cat.task;
+            const tryLine = fill(ui.tryCommand, { command: lesson.command });
+            cat.say(prompt);
+            controls.innerHTML = '';
+
+            const cmd = createCommandBox(controls, lesson, async result => {
+                hintBtn.disabled = true;
+                log('$ ' + result.typed, 'cmd ' + (result.ok ? 'ok' : 'fail'));
+                await cat.charge();
+
+                if (!result.ok) {
+                    await scenes.power(cat, box.el, false);
+                    await cat.spell(false);
+                    cat.say(result.feedback + '\n\n' + tryLine);
+                    hintBtn.disabled = false;
+                    return;
+                }
+
+                const message = lesson.boxLabel === '{message}' ? commitMessage(result.typed) : progress.message;
+                const changeBox = () => {
+                    box.setState(lesson.boxStateAfter);
+                    if (lesson.boxLabel) box.setLabel(fill(lesson.boxLabel, { message }));
+                };
+
+                if (lesson.effect === 'truck-gps-on' && truck) {
+                    await truck.setGPS(station.repoUrl, { caster: cat });
+                } else if (lesson.effect === 'truck-gps-flash' && truck) {
+                    await scenes.power(cat, box.el, true, () => truck.flash());
+                } else if (lesson.effect === 'truck-drive' && truck) {
+                    await truck.load(box.el, { caster: cat });
+                    await truck.drive();
+                }
+
+                if (lesson.effect === 'truck-drive' && truck) {
+                    // The truck took the box ahead; the cat follows and the box is delivered with gold power
+                    if (lesson.moveTo) await scenes.travel(lesson.moveTo, cat);
+                    box.el.style.opacity = '0';
+                    truck.reset();
+                    changeBox();
+                    box.el.animate([{ opacity: 0, transform: 'translateY(-80%)' }, { opacity: 1, transform: 'none' }],
+                        { duration: 700, easing: 'ease-out' });
+                    box.el.style.opacity = '';
+                    await scenes.power(cat, box.el, true);
+                } else if (lesson.moveTo) {
+                    await scenes.carry(lesson.moveTo, cat, box.el, changeBox);
+                } else if (lesson.effect !== 'truck-gps-flash' && lesson.effect !== 'truck-gps-on') {
+                    await scenes.power(cat, box.el, true, changeBox);
+                } else {
+                    changeBox();
+                }
+
+                await cat.spell(true);
+                cat.say(lesson.cat.success);
+                if (lesson.output !== undefined) log(lesson.output ? fill(lesson.output, { message }) : ui.noOutput, 'out');
+
+                progress = { step: i + 1, message };
+                saveProgress(progress);
+                await button(ui.continue);
+                showStep(i + 1);
+            }, data.matching, { runLabel: ui.run });
+
+            const input = cmd.el.querySelector('input');
+            input.placeholder = ui.placeholder;
+            const hintBtn = document.createElement('button');
+            hintBtn.type = 'button';
+            hintBtn.className = 'alt';
+            hintBtn.textContent = ui.hint;
+            hintBtn.onclick = () => { cat.say(lesson.cat.hint + '\n\n' + tryLine); cmd.focus(); };
+            controls.appendChild(hintBtn);
+            cmd.focus();
+        }
+
+        if (progress.step > 0) {
+            // Resume: put the room, the box and the truck where the story left them
+            const s = stateBefore(Math.min(progress.step, steps.length));
+            await scenes.goTo(s.room);
+            box.setState(s.boxState);
+            box.setLabel(s.label);
+            if (s.gps && truck) truck.setGPS(dock.repoUrl);
+        } else {
+            await opening();
+        }
+        showStep(progress.step);
     </script>
 </body>
 </html>

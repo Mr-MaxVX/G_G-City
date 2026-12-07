@@ -1,6 +1,28 @@
 {
-  "_comment": "G&G City lessons · owner: P1 (Product Owner). All text the learner sees lives here, never in the code. Order of play: stations by 'order', then lessons by 'order'. Fields that start with _comment are notes for the team; the code ignores them. finishMessage is what the cat says after the last lesson.",
-  "version": 2,
+  "_comment": "G&G City lessons · owner: P1 (Product Owner). All text the learner sees lives here, never in the code. Order of play: stations by 'order', then lessons by 'order'. A station is a chapter of the story; the room on screen only changes when a lesson has moveTo (the cat's gold beam carries the box there). 'output' is the fake terminal output shown after a correct command ({message} = the typed commit message). boxLabel '{message}' puts the typed commit message on the sticker. Fields that start with _comment are notes for the team; the code ignores them.",
+  "version": 3,
+  "ui": {
+    "_comment": "Buttons and fixed lines of the game screen. {command} is replaced with the lesson's command.",
+    "title": "G&G City",
+    "wakePrompt": "Click or press any key to wake her up",
+    "continue": "Continue ▸",
+    "run": "Cast",
+    "hint": "Hint",
+    "restart": "Start over",
+    "placeholder": "type a git command…",
+    "tryCommand": "Type exactly:  {command}",
+    "noOutput": "(no output: Git did it quietly)"
+  },
+  "intro": {
+    "_comment": "The opening scene: the cat dozes (sleeping) until the learner clicks or presses a key, then says each line; the learner presses Continue between lines.",
+    "sleeping": "Zzz... zzz...",
+    "lines": [
+      "Mrrrow...? Oh! A visitor! Hello, code traveler!",
+      "I've been asleep in this workshop for so, so long. Dust everywhere... and you are the first one who came to help me.",
+      "Something feels weird in this room. I can sense a box right here, but a hiding spell keeps it out of sight.",
+      "My memory is foggy too. I think every Git spell you cast will help me remember. Type the spells in the box below, and my wand will do the rest!"
+    ]
+  },
   "matching": {
     "_comment": "How typed commands are compared before checking (used by checkCommand in box/box.js).",
     "trim": true,
@@ -10,24 +32,24 @@
   },
   "boxStates": {
     "_comment": "Every state the box can be in. C3 draws each one in box/box.svg with data-show=\"state\".",
-    "empty": "A plain wooden box locked by a hiding spell. Git can't see it.",
-    "initialized": "The spell is broken: the lid is open and a .git sticker glows on the box.",
-    "staged": "The box waits in the back yard, glowing gold: its changes are picked and ready to be saved.",
-    "committed": "A sticker with a short message is stuck on the box: this version is saved forever.",
-    "pushed": "The box rode the truck to GitHub. A copy now lives in the remote repository."
+    "empty": "Faint and shimmering: a hiding spell keeps the box out of sight. Git can't see it.",
+    "initialized": "The spell is broken: the lid is open and a .git sticker is on the box.",
+    "staged": "The box glows gold with files peeking out: its changes are picked and ready to be saved.",
+    "committed": "The lid is taped shut and the commit message is on the sticker: this version is saved.",
+    "pushed": "A GitHub badge is on the box: a copy now lives in the remote repository."
   },
-  "finishMessage": "You did it! My software rode the truck all the way to GitHub. Next time, we visit the big GitHub building together!",
+  "finishMessage": "You did it! I remember everything now: init, status, add, reset, commit, log, push and pull. My software is safe on GitHub, and the spell on this place is broken. Thank you, code traveler!",
   "stations": [
     {
-      "_comment": "STATION 1 · THE WORKSHOP (Working Directory) · Sprint 1. The cat's software is hidden in a box. One lesson: git init.",
+      "_comment": "STATION 1 · THE WORKSHOP (Working Directory). git init reveals the box, git status reads the map, git add carries the box to the back yard.",
       "id": "workshop",
       "order": 1,
-      "title": "The Workshop",
+      "title": "The Workshop · Working Directory",
       "background": "scenes/workshop.png",
-      "story": "The cat arrives at its workshop, a bit lost. Its brand-new software is hidden inside a plain wooden box by a hiding spell, so Git can't see it.",
+      "story": "The cat wakes up in her dusty workshop, the Working Directory. A hiding spell keeps her box out of sight until Git starts watching the room.",
       "lessons": [
         {
-          "_comment": "Station 1 · Lesson 1/1 · git init: turns the folder into a repository. Box: empty → initialized.",
+          "_comment": "Station 1 · Lesson 1/3 · git init: turns the folder into a repository and reveals the hidden box. Box: empty → initialized.",
           "id": "workshop-init",
           "order": 1,
           "concept": "Create a new repository",
@@ -40,11 +62,11 @@
           "boxStateAfter": "initialized",
           "boxLabel": ".git",
           "cat": {
-            "intro": "Hey code traveler! I'm a bit lost... and someone used magic to hide my new software in this box!",
-            "task": "Can you cast the spell that lets Git see inside it?",
-            "hint": "Psst... every Git spell starts with git. The second word is short for \"initialize\", and it's only 4 letters!",
-            "success": "WOW, you have real magical powers! The spell is broken: a hidden .git folder appeared, so Git can see my software and remember every change now. I wanna be friends with you ^_^",
-            "failure": "Hmm... the box didn't even blink. That's not the right spell. Start with git, then the word that sets it up!"
+            "intro": "First, let's break the hiding spell. Git can't see anything in this room until we turn it into a repository.",
+            "task": "Cast the spell that starts Git in this room.",
+            "hint": "Every Git spell starts with git. The second word is short for \"initialize\", and it's only 4 letters.",
+            "success": "The spell broke! There's my box, with a .git sticker on it. I remember now: this room is my working directory, where I make my software.",
+            "failure": "The box is still hidden. That's not the spell that starts Git."
           },
           "commonMistakes": [
             {
@@ -68,23 +90,54 @@
               "feedback": "There's no start spell in Git's spellbook... think of a word that means \"set up\"."
             }
           ],
-          "verifiedBy": "P3",
-          "verifiedOn": "7-11-2026"
-        }
-      ]
-    },
-    {
-      "_comment": "STATION 2 · THE BACK YARD (Staging Area) · Sprint 2. Two lessons in order: git add (put files in the box), then git commit -m (stick a message label on it).",
-      "id": "backyard",
-      "order": 2,
-      "title": "The Back Yard",
-      "background": "scenes/backyard.png",
-      "story": "The cat carries its box to the back yard, the Staging Area. Here the box gets ready: first we pick what goes in it (git add), then we stick a label on it that says what changed (git commit).",
-      "lessons": [
+          "output": "Initialized empty Git repository in /workshop/.git/"
+        },
         {
-          "_comment": "Station 2 · Lesson 1/2 · git add: puts all changed files in the Staging Area. Box: initialized → staged (glows).",
-          "id": "backyard-add",
-          "order": 1,
+          "id": "workshop-status",
+          "order": 2,
+          "concept": "Check what Git sees",
+          "command": "git status",
+          "accepted": [
+            "git status"
+          ],
+          "boxStateBefore": "initialized",
+          "boxStateAfter": "initialized",
+          "_comment": "Station 1 · Lesson 2/3 · git status: the files are untracked. Box does not change.",
+          "cat": {
+            "intro": "Git can see the box now... but does it know what's inside? Let's ask Git how things look.",
+            "task": "Cast the spell that shows the status of my repository.",
+            "hint": "git, then a word that means \"the current situation\".",
+            "success": "Git says my files are \"untracked\": it sees them, but it isn't keeping them yet. I remember: git status is my map. I can cast it any time!",
+            "failure": "Git stayed silent. That's not the spell that shows the status."
+          },
+          "output": "On branch master\n\nNo commits yet\n\nUntracked files:\n  (use \"git add <file>...\" to include in what will be committed)\n\tREADME.md\n\tcat-software.js\n\nnothing added to commit but untracked files present (use \"git add\" to track)",
+          "commonMistakes": [
+            {
+              "input": "git stat",
+              "feedback": "Almost! The full word is status."
+            },
+            {
+              "input": "git state",
+              "feedback": "Close, but Git's word is status."
+            },
+            {
+              "input": "status",
+              "feedback": "Every Git spell needs its magic word first: git!"
+            },
+            {
+              "input": "Git status",
+              "feedback": "Careful! Spells are case-sensitive. Write git in small letters."
+            },
+            {
+              "input": "git log",
+              "feedback": "git log shows saved versions, and we haven't saved any yet. We want the current situation."
+            }
+          ]
+        },
+        {
+          "_comment": "Station 1 · Lesson 3/3 · git add .: picks every file for the next save; the gold beam carries the box to the back yard (Staging Area). Box: initialized → staged.",
+          "id": "workshop-add",
+          "order": 3,
           "concept": "Stage changes for the next commit",
           "command": "git add .",
           "accepted": [
@@ -95,11 +148,11 @@
           "boxStateBefore": "initialized",
           "boxStateAfter": "staged",
           "cat": {
-            "intro": "Welcome to my back yard! Before Git saves my software, we have to put the files in the box. Git calls this place the Staging Area.",
-            "task": "Cast the spell that puts ALL my files in the box.",
-            "hint": "Start with git, then a word that means put in, then a dot. The dot means everything in this folder!",
-            "success": "Look, the box is glowing! All my files are in it and ready to be saved.",
-            "failure": "Hmm, nothing moved. Try git, then add, then a dot."
+            "intro": "Untracked files can't travel. First we pick them for the next save, and picked files go to the back yard: the Staging Area.",
+            "task": "Cast the spell that puts ALL my files in the box and carries it to the back yard.",
+            "hint": "Start with git, then a word that means \"put in\", then a dot. The dot means everything in this folder.",
+            "success": "Whoa, my golden power is carrying the box! Welcome to the back yard: the Staging Area. All my files are picked and ready to be saved.",
+            "failure": "Hmm, the box didn't move. That spell doesn't put files in the box."
           },
           "commonMistakes": [
             {
@@ -123,13 +176,143 @@
               "feedback": "Every Git spell starts with its magic word: git!"
             }
           ],
-          "verifiedBy": "P3",
-          "verifiedOn": "26-11-2026"
+          "moveTo": "backyard",
+          "output": ""
+        }
+      ]
+    },
+    {
+      "_comment": "STATION 2 · THE BACK YARD (Staging Area). status, restore --staged (box goes back to the workshop), add again, then commit (box goes to the cargo parking).",
+      "id": "backyard",
+      "order": 2,
+      "title": "The Back Yard · Staging Area",
+      "background": "scenes/backyard.png",
+      "story": "In the back yard, the Staging Area, the cat learns to read the map, to undo a git add, and finally to save a version with git commit.",
+      "lessons": [
+        {
+          "id": "backyard-status",
+          "order": 1,
+          "concept": "See staged changes",
+          "command": "git status",
+          "accepted": [
+            "git status"
+          ],
+          "boxStateBefore": "staged",
+          "boxStateAfter": "staged",
+          "_comment": "Station 2 · Lesson 1/4 · git status: the files are staged now. Box does not change.",
+          "cat": {
+            "intro": "Let's read the map again. Did Git notice that the box moved?",
+            "task": "Ask Git for the status again.",
+            "hint": "The same map spell as before: git, then the word for \"current situation\".",
+            "success": "Now my files are under \"Changes to be committed\". They're staged and waiting to be saved.",
+            "failure": "That's not the map spell."
+          },
+          "output": "On branch master\n\nNo commits yet\n\nChanges to be committed:\n  (use \"git rm --cached <file>...\" to unstage)\n\tnew file:   README.md\n\tnew file:   cat-software.js",
+          "commonMistakes": [
+            {
+              "input": "git stat",
+              "feedback": "Almost! The full word is status."
+            },
+            {
+              "input": "status",
+              "feedback": "Every Git spell needs its magic word first: git!"
+            }
+          ]
         },
         {
-          "_comment": "Station 2 · Lesson 2/2 · git commit -m: saves a version with a message. Box: staged → committed (sticker shows the message). acceptedPatterns is ready for C3: any non-empty message.",
-          "id": "backyard-commit",
+          "id": "backyard-restore",
           "order": 2,
+          "concept": "Undo: unstage files",
+          "command": "git reset",
+          "accepted": [
+            "git reset",
+            "git reset .",
+            "git rm --cached -r ."
+          ],
+          "boxStateBefore": "staged",
+          "boxStateAfter": "initialized",
+          "moveTo": "workshop",
+          "_comment": "Station 2 · Lesson 2/4 · git reset: undo git add; the gold beam carries the box back to the workshop. Box: staged → initialized. Note: git restore --staged needs a first commit (HEAD), so before it we use git reset.",
+          "cat": {
+            "intro": "Wait... I just remembered something. Sometimes we pick files by mistake, and Git lets us undo that! Let's practice: send the box back to the workshop without losing anything.",
+            "task": "Cast the undo spell that takes all files out of the staging area.",
+            "hint": "To undo a git add, Git can reset the staging area: git, then reset.",
+            "success": "The box floated back to the workshop! Nothing was lost: the files are just unstaged again. Undoing is a real Git power.",
+            "failure": "The box didn't budge. That's not the unstage spell."
+          },
+          "output": "",
+          "commonMistakes": [
+            {
+              "input": "git restore --staged .",
+              "feedback": "Good memory! That spell only works after the first commit, because Git needs a saved version to restore from. We have no commits yet, so we use reset."
+            },
+            {
+              "input": "git restore .",
+              "feedback": "Careful! git restore . throws away the changes inside your files. To only unstage them, reset the staging area."
+            },
+            {
+              "input": "git reset --hard",
+              "feedback": "Whoa, --hard throws away all your changes! A plain reset only unstages them."
+            },
+            {
+              "input": "git rm .",
+              "feedback": "rm deletes files! We only want to unstage them."
+            },
+            {
+              "input": "git undo",
+              "feedback": "There's no undo spell in Git's spellbook. To unstage, Git uses reset."
+            }
+          ]
+        },
+        {
+          "id": "backyard-add-again",
+          "order": 3,
+          "concept": "Stage changes again",
+          "command": "git add .",
+          "accepted": [
+            "git add .",
+            "git add -A",
+            "git add --all"
+          ],
+          "boxStateBefore": "initialized",
+          "boxStateAfter": "staged",
+          "moveTo": "backyard",
+          "_comment": "Station 2 · Lesson 3/4 · git add . again: the gold beam carries the box back to the back yard. Box: initialized → staged.",
+          "cat": {
+            "intro": "Good, now you know how to undo. But my files really are ready, so let's carry the box back to the yard.",
+            "task": "Stage all my files again.",
+            "hint": "The same spell as before: git, then the word that means \"put in\", then a dot.",
+            "success": "Back in the yard and glowing again!",
+            "failure": "The box stayed put. That's not the staging spell."
+          },
+          "output": "",
+          "commonMistakes": [
+            {
+              "input": "git add",
+              "feedback": "Add what? Git needs to know which files. A dot means all of them!"
+            },
+            {
+              "input": "git ad .",
+              "feedback": "So close! The second word is missing a letter."
+            },
+            {
+              "input": "Git add .",
+              "feedback": "Careful! Spells are case-sensitive. Write git in small letters."
+            },
+            {
+              "input": "git add.",
+              "feedback": "Almost! Put a space between add and the dot."
+            },
+            {
+              "input": "add .",
+              "feedback": "Every Git spell starts with its magic word: git!"
+            }
+          ]
+        },
+        {
+          "_comment": "Station 2 · Lesson 4/4 · git commit -m: saves a version with any message; the gold beam carries the box to the cargo parking (Local Repository). The typed message goes on the sticker. Box: staged → committed.",
+          "id": "backyard-commit",
+          "order": 4,
           "concept": "Save a version with a message",
           "command": "git commit -m \"first version\"",
           "accepted": [
@@ -143,13 +326,13 @@
           ],
           "boxStateBefore": "staged",
           "boxStateAfter": "committed",
-          "boxLabel": "first version",
+          "boxLabel": "{message}",
           "cat": {
-            "intro": "The box is ready! Now we save this version. Git asks for a short message that says what changed, so we can find it later.",
-            "task": "Cast the save spell with the message \"first version\": git commit -m \"first version\"",
+            "intro": "Now we save this version forever. Git wants a short message that says what changed. Saving puts the box in my local repository: the cargo parking!",
+            "task": "Cast the save spell with a message, like \"first version\".",
             "hint": "git, then commit, then -m (m for message), then your message inside quotes.",
-            "success": "A sticker appeared on the box! This version is saved forever, with your message on it.",
-            "failure": "The sticker didn't stick. Try: git commit -m \"first version\""
+            "success": "The lid is taped and your message is on the sticker! This version is saved in my local repository.",
+            "failure": "The sticker didn't stick. That's not the save spell."
           },
           "commonMistakes": [
             {
@@ -177,26 +360,64 @@
               "feedback": "A message with spaces needs quotes around it: \"first version\""
             }
           ],
-          "verifiedBy": "P3",
-          "verifiedOn": "26-11-2026"
+          "moveTo": "charging",
+          "output": "[master (root-commit) a1b2c3d] {message}\n 2 files changed, 24 insertions(+)\n create mode 100644 README.md\n create mode 100644 cat-software.js"
         }
       ]
     },
     {
-      "_comment": "STATION 3 · THE CARGO PARKING (Local Repo → Remote) · Sprint 2. Four lessons in order: name the branch main, set the truck GPS (remote add), check the GPS (remote -v), send the truck (push). The id stays 'charging' because scenes.js uses it.",
+      "_comment": "STATION 3 · THE CARGO PARKING (Local Repository → Remote). log, branch -M main, remote add, remote -v, push (box goes to GitHub). The id stays 'charging' because scenes.js uses it.",
       "id": "charging",
       "order": 3,
-      "title": "The Cargo Parking",
+      "title": "The Cargo Parking · Local Repository",
       "background": "scenes/charging.png",
       "repoUrl": "https://github.com/gg-city/cat-software.git",
       "gpsLabel": "GPS · destination",
       "_comment_truck": "Read by S2 (scenes.js): repoUrl is the address the truck's GPS shows, gpsLabel is the title on the GPS screen.",
-      "story": "The truck waits in the cargo parking. Its GPS has no address yet. We give the branch its name, set the GPS to the repository on GitHub, check the address, then load the box and send the truck.",
+      "story": "The cargo parking is the cat's Local Repository: saved versions wait here. We check the history, name the branch, set the truck's GPS to GitHub, check it, and send the truck.",
       "lessons": [
         {
-          "_comment": "Station 3 · Lesson 1/4 · git branch -M main: renames the branch from master to main, so the push in lesson 4 works on a real computer. Box does not change.",
-          "id": "charging-branch",
+          "id": "charging-log",
           "order": 1,
+          "concept": "See the history",
+          "command": "git log --oneline",
+          "accepted": [
+            "git log --oneline"
+          ],
+          "boxStateBefore": "committed",
+          "boxStateAfter": "committed",
+          "_comment": "Station 3 · Lesson 1/5 · git log --oneline: shows the saved versions. Box does not change.",
+          "cat": {
+            "intro": "Here in the cargo parking, my local repository keeps every saved version. Let's look at the history.",
+            "task": "Cast the spell that shows the history, one short line per version.",
+            "hint": "git log shows the history; add --oneline to make it short.",
+            "success": "There it is: one version, with its ID and your message. My memory is coming back!",
+            "failure": "No history appeared. That's not the history spell."
+          },
+          "output": "a1b2c3d (HEAD -> master) {message}",
+          "commonMistakes": [
+            {
+              "input": "git log",
+              "feedback": "That works on a real computer, but it prints a long page. Add --oneline for the short version."
+            },
+            {
+              "input": "git log -oneline",
+              "feedback": "Long options need two dashes: --oneline."
+            },
+            {
+              "input": "git history",
+              "feedback": "Git calls history log."
+            },
+            {
+              "input": "git status",
+              "feedback": "That's the map of my files. For the history of saved versions, Git uses log."
+            }
+          ]
+        },
+        {
+          "_comment": "Station 3 · Lesson 2/5 · git branch -M main: renames the branch from master to main, so the push works on a real computer. Box does not change.",
+          "id": "charging-branch",
+          "order": 2,
           "concept": "Name the main branch",
           "command": "git branch -M main",
           "accepted": [
@@ -206,11 +427,11 @@
           "boxStateBefore": "committed",
           "boxStateAfter": "committed",
           "cat": {
-            "intro": "This is the cargo parking, and that's our truck! On many computers Git calls the first branch master, but GitHub expects main.",
+            "intro": "That's our truck! It will take the box to GitHub. But first: on many computers Git calls the first branch master, and GitHub expects main.",
             "task": "Cast the spell that renames my branch to main.",
             "hint": "git, then branch, then -M (it means move or rename), then the new name: main.",
             "success": "Done! My branch is called main now, just like GitHub expects.",
-            "failure": "The name didn't change. Try: git branch -M main"
+            "failure": "The name didn't change. That's not the rename spell."
           },
           "commonMistakes": [
             {
@@ -226,13 +447,12 @@
               "feedback": "There's no branch called main yet to switch to. We need to rename ours with git branch -M main."
             }
           ],
-          "verifiedBy": "P3",
-          "verifiedOn": "26-11-2026"
+          "output": ""
         },
         {
-          "_comment": "Station 3 · Lesson 2/4 · git remote add origin <URL>: sets the truck GPS to the GitHub repository. effect 'truck-gps-on' tells S3 to switch on the GPS screen.",
+          "_comment": "Station 3 · Lesson 3/5 · git remote add origin <URL>: sets the truck GPS to the GitHub repository. effect 'truck-gps-on' switches on the GPS screen.",
           "id": "charging-remote-add",
-          "order": 2,
+          "order": 3,
           "concept": "Connect to a remote repository",
           "command": "git remote add origin https://github.com/gg-city/cat-software.git",
           "accepted": [
@@ -266,13 +486,12 @@
               "feedback": "The words are in the wrong order: remote comes first, then add."
             }
           ],
-          "verifiedBy": "P3",
-          "verifiedOn": "26-11-2026"
+          "output": ""
         },
         {
-          "_comment": "Station 3 · Lesson 3/4 · git remote -v: shows the address (fetch and push lines). effect 'truck-gps-flash' makes the GPS screen flash.",
+          "_comment": "Station 3 · Lesson 4/5 · git remote -v: shows the address (fetch and push lines). effect 'truck-gps-flash' makes the GPS screen flash.",
           "id": "charging-remote-v",
-          "order": 3,
+          "order": 4,
           "concept": "Check the remote address",
           "command": "git remote -v",
           "accepted": [
@@ -287,7 +506,7 @@
             "task": "Cast the spell that shows where origin points to.",
             "hint": "git remote, then -v (v for verbose, which means show me the details).",
             "success": "Two lines: one for fetch (bringing things in) and one for push (sending things out). Both point to our GitHub repository. We're ready!",
-            "failure": "The GPS didn't light up. Try: git remote -v"
+            "failure": "The GPS didn't light up. That's not the spell that shows the address."
           },
           "commonMistakes": [
             {
@@ -303,13 +522,12 @@
               "feedback": "Long words need two dashes: --verbose. Or just use -v."
             }
           ],
-          "verifiedBy": "P3",
-          "verifiedOn": "26-11-2026"
+          "output": "origin\thttps://github.com/gg-city/cat-software.git (fetch)\norigin\thttps://github.com/gg-city/cat-software.git (push)"
         },
         {
-          "_comment": "Station 3 · Lesson 4/4 · git push -u origin main: loads the box and the truck drives to GitHub. Box: committed → pushed. effect 'truck-drive' tells S3 to load and drive the truck.",
+          "_comment": "Station 3 · Lesson 5/5 · git push -u origin main: the gold beam loads the box on the truck, the truck drives to GitHub, the cat follows to the warehouse. Box: committed → pushed.",
           "id": "charging-push",
-          "order": 4,
+          "order": 5,
           "concept": "Send commits to the remote",
           "command": "git push -u origin main",
           "accepted": [
@@ -324,8 +542,8 @@
             "intro": "Everything is ready: the box is saved, and the GPS knows the way. Time to send it!",
             "task": "Load the box and send the truck: git push -u origin main",
             "hint": "git push, then -u (remember this route), then where to (origin), then which branch (main).",
-            "success": "The truck is on its way! My software is going to GitHub, where everyone can see it.",
-            "failure": "The truck didn't move. Try: git push -u origin main"
+            "success": "The truck is on its way! Follow it: my software is going to GitHub, where everyone can see it.",
+            "failure": "The truck didn't move. That's not the send spell."
           },
           "commonMistakes": [
             {
@@ -345,8 +563,91 @@
               "feedback": "pull brings things FROM GitHub. To send things TO GitHub we use push."
             }
           ],
-          "verifiedBy": "P3",
-          "verifiedOn": "26-11-2026"
+          "moveTo": "github",
+          "output": "Enumerating objects: 4, done.\nWriting objects: 100% (4/4), done.\nTo https://github.com/gg-city/cat-software.git\n * [new branch]      main -> main\nbranch 'main' set up to track 'origin/main'."
+        }
+      ]
+    },
+    {
+      "_comment": "STATION 4 · GITHUB WAREHOUSE (Remote Repository). The box arrives by truck; pull brings a teammate's change back, status confirms everything is in sync.",
+      "id": "github",
+      "order": 4,
+      "title": "GitHub Warehouse · Remote Repository",
+      "background": "scenes/repo.png",
+      "story": "The truck delivers the box to the GitHub warehouse, where everyone can see it. A teammate's change waits here to be pulled back.",
+      "lessons": [
+        {
+          "id": "github-pull",
+          "order": 1,
+          "concept": "Bring changes back from GitHub",
+          "command": "git pull origin main",
+          "accepted": [
+            "git pull origin main",
+            "git pull"
+          ],
+          "boxStateBefore": "pushed",
+          "boxStateAfter": "pushed",
+          "_comment": "Station 4 · Lesson 1/2 · git pull origin main: brings a teammate's change from GitHub. Box does not change.",
+          "cat": {
+            "intro": "We made it to the GitHub warehouse! Look, a friend left a note: they improved my README right here on GitHub. My computer doesn't have their change yet.",
+            "task": "Cast the spell that brings the new changes from GitHub back to my computer.",
+            "hint": "The opposite of push is pull: git pull, then where from (origin), then which branch (main).",
+            "success": "Their change rode back to me! Push sends things to GitHub, pull brings them back. Now we're in sync.",
+            "failure": "Nothing came back. That's not the spell that brings changes from GitHub."
+          },
+          "output": "From https://github.com/gg-city/cat-software\n * branch            main       -> FETCH_HEAD\nUpdating a1b2c3d..e4f5a6b\nFast-forward\n README.md | 3 +++\n 1 file changed, 3 insertions(+)",
+          "commonMistakes": [
+            {
+              "input": "git push origin main",
+              "feedback": "push sends things TO GitHub. To bring changes FROM GitHub, use pull."
+            },
+            {
+              "input": "git fetch",
+              "feedback": "fetch only downloads the changes; it doesn't update my files. pull does both."
+            },
+            {
+              "input": "git clone https://github.com/gg-city/cat-software.git",
+              "feedback": "clone makes a brand-new copy. We already have the repository, so we only need the new changes."
+            },
+            {
+              "input": "git pull main",
+              "feedback": "You forgot where from! Put origin before main."
+            },
+            {
+              "input": "git pul origin main",
+              "feedback": "So close! pull has two l's."
+            }
+          ]
+        },
+        {
+          "id": "github-status",
+          "order": 2,
+          "concept": "Confirm everything is in sync",
+          "command": "git status",
+          "accepted": [
+            "git status"
+          ],
+          "boxStateBefore": "pushed",
+          "boxStateAfter": "pushed",
+          "_comment": "Station 4 · Lesson 2/2 · git status: up to date and clean. Box does not change.",
+          "cat": {
+            "intro": "One last look at the map, to be sure everything is safe.",
+            "task": "Cast the map spell one more time.",
+            "hint": "The very first map spell you learned: git, then the word for \"current situation\".",
+            "success": "\"Up to date with origin/main\" and \"working tree clean\": everything is saved, sent, and in sync!",
+            "failure": "That's not the map spell."
+          },
+          "output": "On branch main\nYour branch is up to date with 'origin/main'.\n\nnothing to commit, working tree clean",
+          "commonMistakes": [
+            {
+              "input": "git stat",
+              "feedback": "Almost! The full word is status."
+            },
+            {
+              "input": "status",
+              "feedback": "Every Git spell needs its magic word first: git!"
+            }
+          ]
         }
       ]
     }
