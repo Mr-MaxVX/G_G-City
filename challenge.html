@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>G&amp;G City · Challenge</title>
+    <style>
+        body { margin: 0; padding: 16px; background: #15171b; color: #e9edf2; font: 15px system-ui, sans-serif; }
+        .wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 16px; }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        h1 { margin: 0; font-size: 20px; color: #f5c142; }
+        h2 { margin: 0 0 10px; font-size: 16px; color: #f5c142; }
+        button, .btn { font: 600 14px system-ui, sans-serif; padding: 7px 16px; border: 0; border-radius: 999px;
+            background: #f5c142; color: #1d2127; cursor: pointer; text-decoration: none; display: inline-block; }
+        button.alt, .btn.alt { background: #2a2f38; color: #e9edf2; border: 1px solid #3a414d; }
+        button:disabled { opacity: .4; cursor: default; }
+        .panel { background: #1d2127; border: 1px solid #2c323c; border-radius: 14px; padding: 16px; min-width: 0; }
+        main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+        @media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr); } }
+
+        .intro { margin: 0 0 12px; color: #9aa5b3; line-height: 1.4; }
+        .clock { font: 700 clamp(40px, 9vw, 64px)/1 ui-monospace, Menlo, Consolas, monospace; color: #f5c142;
+            letter-spacing: 1px; text-shadow: 0 0 18px rgba(245, 193, 66, .35); }
+        .clock.idle { color: #6b7480; text-shadow: none; }
+        .meta { display: flex; gap: 16px; flex-wrap: wrap; margin: 8px 0 12px; color: #9aa5b3; font-size: 14px; }
+        .meta b { color: #e9edf2; }
+        .bar { height: 6px; border-radius: 3px; background: #2a2f38; overflow: hidden; margin-bottom: 12px; }
+        .bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #f5c142, #ffe08a);
+            transition: width .25s ease-out; }
+        .goal { font-size: 18px; font-weight: 600; margin-bottom: 4px; min-height: 24px; }
+        .hinted { min-height: 20px; color: #f5c142; font: 14px ui-monospace, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto; }
+
+        #terminal { background: #111; border: 2px solid #333; border-radius: 8px; padding: 10px 14px; margin-top: 10px;
+            font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+        #log { max-height: 220px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 8px; }
+        #log:empty { display: none; }
+        #log .ok::after { content: "  ✔"; color: #5fd38d; }
+        #log .fail { color: #f2555a; }
+        #log .fail::after { content: "  ✘"; }
+        #log .note { color: #9aa5b3; }
+        .cmd { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .cmd .prompt { color: #5fd38d; font-weight: bold; }
+        .cmd input { flex: 1 1 180px; min-width: 0; padding: 7px 10px; background: #0b0b0b; color: #00ff00;
+            border: 1px solid #444; border-radius: 6px; font: inherit; }
+        .cmd input:focus { outline: 2px solid #f5c142; outline-offset: 1px; }
+        .cmd[hidden] { display: none; }
+        .cmd.shake input { animation: shake .3s 2; border-color: #f2555a; }
+        @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        .penalty { color: #f2555a; font-weight: 700; }
+
+        .result { display: none; margin-top: 14px; padding: 14px; border-radius: 10px; border: 1px solid rgba(245, 193, 66, .5);
+            background: rgba(245, 193, 66, .08); }
+        .result.show { display: block; }
+        .result .big { font-size: 22px; font-weight: 700; color: #f5c142; margin-bottom: 4px; }
+        .result p { margin: 0 0 12px; color: #c6ced8; }
+
+        .board ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+        .board li { display: grid; grid-template-columns: 28px 28px minmax(0, 1fr) auto; gap: 8px; align-items: center;
+            padding: 6px 10px; border-radius: 10px; background: #232830; border: 1px solid transparent; }
+        .board li .rank { color: #9aa5b3; font-weight: 700; text-align: center; }
+        .board li:nth-child(1) .rank { color: #f5c142; }
+        .board li:nth-child(2) .rank { color: #c9d1db; }
+        .board li:nth-child(3) .rank { color: #d39b62; }
+        .board li img, .board li .ghost-dot { width: 28px; height: 28px; border-radius: 50%; }
+        .board li .ghost-dot { background: radial-gradient(circle, #fffbe8 0 25%, #f5c142 70%); box-shadow: 0 0 10px #f5c142; }
+        .board li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+        .board li .time { font: 600 14px ui-monospace, Menlo, Consolas, monospace; }
+        .board li.me { border-color: rgba(245, 193, 66, .6); }
+        .board li.ghost { border: 1px dashed #f5c142; background: rgba(245, 193, 66, .08); }
+        .board li.ghost .time { color: #f5c142; }
+        .board .empty { color: #9aa5b3; }
+        .board .note { margin: 10px 0 0; color: #6b7480; font-size: 12px; }
+
+        .locked { text-align: center; padding: 32px 16px; }
+        .locked p { color: #9aa5b3; max-width: 460px; margin: 8px auto 16px; line-height: 1.4; }
+        .locked .actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <header>
+            <h1 id="title"></h1>
+            <div id="account"></div>
+        </header>
+        <div id="page"></div>
+    </div>
+
+    <script type="module">
+        import { checkCommand } from './box/box.js';
+        import { currentUser, showLogin, renderAccount, signOut } from './auth/auth.js';
+        import { createLeaderboard, formatTime } from './challenge/leaderboard.js';
+
+        const PENALTY_MS = 5000;
+        const data = await fetch('data/lessons.json').then(r => r.json());
+        const ui = data.ui, text = ui.challenge;
+        const steps = [...data.stations].sort((a, b) => a.order - b.order)
+            .flatMap(st => [...st.lessons].sort((a, b) => a.order - b.order));
+        const fill = (t, v) => String(t || '').replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
+        const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+        document.title = text.title;
+        document.getElementById('title').textContent = text.title;
+        const page = document.getElementById('page');
+
+        const user = currentUser() || await showLogin(ui.auth);
+        const storyLink = el('a', 'btn alt', text.story);
+        storyLink.href = 'index.html';
+        renderAccount(document.getElementById('account'), user, ui.auth, [storyLink]);
+
+        if (user.type !== 'github') {
+            // Guests can't play Challenge mode
+            const box = el('div', 'panel locked');
+            box.append(el('h2', '', text.lockedTitle), el('p', '', text.locked));
+            const actions = el('div', 'actions');
+            const signIn = el('button', '', text.signIn);
+            signIn.onclick = () => { signOut(); location.reload(); };
+            const back = el('a', 'btn alt', text.story);
+            back.href = 'index.html';
+            actions.append(signIn, back);
+            box.append(actions);
+            page.append(box);
+        } else {
+            page.innerHTML = `
+                <main>
+                    <section class="panel">
+                        <p class="intro"></p>
+                        <div class="clock idle" aria-live="off">0:00.00</div>
+                        <div class="meta"><span><span class="mlabel"></span>: <b class="mistakes">0</b></span><span class="pen"></span></div>
+                        <div class="bar"><i></i></div>
+                        <div class="goal" aria-live="polite"></div>
+                        <div class="hinted"></div>
+                        <div id="terminal">
+                            <div id="log" aria-live="polite"></div>
+                            <form class="cmd" dir="ltr">
+                                <span class="prompt">$</span>
+                                <input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Command">
+                                <button type="submit"></button>
+                                <button type="button" class="alt hint"></button>
+                            </form>
+                        </div>
+                        <div class="result" aria-live="polite"><div class="big"></div><p></p><button type="button" class="again"></button></div>
+                    </section>
+                    <aside class="panel board"><h2></h2><ol></ol><p class="note"></p></aside>
+                </main>`;
+            const $ = s => page.querySelector(s);
+            $('.intro').textContent = text.intro;
+            $('.mlabel').textContent = text.mistakes;
+            $('.cmd button[type=submit]').textContent = text.run;
+            $('.hint').textContent = text.hint;
+            $('.cmd input').placeholder = text.placeholder;
+            $('.again').textContent = text.again;
+            $('.board h2').textContent = text.board;
+            $('.board .note').textContent = text.localNote;
+
+            const form = $('.cmd'), input = $('.cmd input'), clock = $('.clock'), logEl = $('#log');
+            const board = createLeaderboard();
+            let run;
+
+            function log(t, cls) {
+                const line = el('div', cls, t);
+                logEl.appendChild(line);
+                logEl.scrollTop = logEl.scrollHeight;
+            }
+            const elapsed = () => !run || !run.start ? 0 : (run.end || performance.now()) - run.start + run.penalty;
+
+            function showGoal() {
+                const lesson = steps[run.i];
+                $('.goal').textContent = fill(text.goal, { n: run.i + 1, total: steps.length, concept: lesson.concept });
+                $('.hinted').textContent = '';
+                $('.hint').disabled = false;
+                $('.bar > i').style.width = `${(run.i / steps.length) * 100}%`;
+            }
+
+            function reset() {
+                run = { i: 0, start: 0, end: 0, penalty: 0, mistakes: 0 };
+                logEl.innerHTML = '';
+                $('.mistakes').textContent = '0';
+                $('.pen').textContent = '';
+                $('.result').classList.remove('show');
+                clock.textContent = formatTime(0);
+                clock.classList.add('idle');
+                form.hidden = false;
+                input.disabled = false;
+                input.value = '';
+                showGoal();
+                input.focus();
+                renderBoard(board.list());
+            }
+
+            function begin() {
+                if (run.start) return;
+                run.start = performance.now();
+                clock.classList.remove('idle');
+                requestAnimationFrame(function tick() {
+                    if (!run.start || run.end) return;
+                    clock.textContent = formatTime(elapsed());
+                    updateGhost();
+                    requestAnimationFrame(tick);
+                });
+            }
+
+            input.addEventListener('input', begin);
+            $('.hint').onclick = () => {
+                begin();
+                run.penalty += PENALTY_MS;
+                $('.pen').innerHTML = '';
+                $('.pen').append(el('span', 'penalty', fill(text.penalty, { seconds: run.penalty / 1000 })));
+                $('.hinted').textContent = fill(text.hinted, { command: steps[run.i].command });
+                $('.hint').disabled = true;
+                input.focus();
+            };
+
+            form.addEventListener('submit', e => {
+                e.preventDefault();
+                if (input.disabled || !input.value.trim()) return;
+                begin();
+                const result = checkCommand(input.value, steps[run.i], data.matching);
+                if (!result.ok) {
+                    run.mistakes++;
+                    $('.mistakes').textContent = run.mistakes;
+                    log('$ ' + result.typed, 'fail');
+                    form.classList.remove('shake');
+                    void form.offsetWidth;
+                    form.classList.add('shake');
+                    setTimeout(() => form.classList.remove('shake'), 650);
+                    input.select();
+                    return;
+                }
+                log('$ ' + result.typed, 'ok');
+                input.value = '';
+                run.i++;
+                if (run.i < steps.length) return showGoal();
+                finish();
+            });
+
+            function finish() {
+                run.end = performance.now();
+                const time = elapsed();
+                clock.textContent = formatTime(time);
+                $('.bar > i').style.width = '100%';
+                $('.goal').textContent = '';
+                $('.hinted').textContent = '';
+                form.hidden = true;
+                const r = board.submit({ login: user.login, name: user.name, avatar: user.avatar, time, mistakes: run.mistakes });
+                $('.result .big').textContent = fill(text.done, { time: formatTime(time) });
+                $('.result p').textContent = r.improved
+                    ? fill(text.newBest, { rank: r.rank })
+                    : fill(text.notBest, { time: formatTime(r.best.time), rank: r.rank });
+                $('.result').classList.add('show');
+                $('.again').focus();
+            }
+            $('.again').onclick = reset;
+
+            // ---- Leaderboard: rows slide to their new place whenever the list changes ----
+            const ol = $('.board ol');
+            let entries = [], ghostRank = -1;
+            function rowsWithGhost() {
+                const rows = entries.map(e => ({ key: e.login, e }));
+                if (run && run.start && !run.end) {
+                    const t = elapsed();
+                    let at = rows.findIndex(r => r.e.time > t);
+                    if (at < 0) at = rows.length;
+                    rows.splice(at, 0, { key: '__run', ghost: true });
+                }
+                return rows;
+            }
+            function renderBoard(list) {
+                entries = list || entries;
+                const rows = rowsWithGhost();
+                ghostRank = rows.findIndex(r => r.ghost);
+                const before = new Map([...ol.children].map(li => [li.dataset.key, li.getBoundingClientRect().top]));
+                const old = new Map([...ol.children].map(li => [li.dataset.key, li]));
+                ol.innerHTML = '';
+                if (!rows.length) { ol.append(el('li', 'empty', text.empty)); return; }
+                rows.forEach((r, k) => {
+                    const li = old.get(r.key) || el('li');
+                    li.dataset.key = r.key;
+                    li.className = r.ghost ? 'ghost' : (r.key === user.login ? 'me' : '');
+                    li.innerHTML = '';
+                    const avatar = r.ghost ? el('span', 'ghost-dot') : Object.assign(el('img'), { src: r.e.avatar, alt: '' });
+                    li.append(el('span', 'rank', k + 1), avatar,
+                        el('span', 'name', r.ghost ? text.running : r.e.name),
+                        el('span', 'time', formatTime(r.ghost ? elapsed() : r.e.time)));
+                    if (!r.ghost) li.title = '@' + r.e.login;
+                    ol.append(li);
+                });
+                if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                for (const li of ol.children) {
+                    const top = before.get(li.dataset.key);
+                    if (top === undefined) { li.animate([{ opacity: 0, transform: 'scale(.95)' }, { opacity: 1, transform: 'none' }], { duration: 300 }); continue; }
+                    const dy = top - li.getBoundingClientRect().top;
+                    if (dy) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 350, easing: 'ease-out' });
+                }
+            }
+            function updateGhost() {
+                const rows = rowsWithGhost();
+                if (rows.findIndex(r => r.ghost) !== ghostRank) return renderBoard();
+                const g = ol.querySelector('li.ghost .time');
+                if (g) g.textContent = formatTime(elapsed());
+            }
+            board.subscribe(list => { if (run) renderBoard(list); });
+            reset();
+        }
+    </script>
+</body>
+</html>
