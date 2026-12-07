@@ -392,7 +392,7 @@ function push(s, a, r) {
         ref = s.upstream.split('/')[1];
     }
     if (ref === 'HEAD') ref = s.branch;
-    const [src, dst = src] = ref.split(':');
+    const [src, dst = src] = ref.split(':').map((x) => x.replace(/^refs\/heads\//, ''));
     const there = reach(s, name);
     if (there.error) return r(there.error, true);
     if (src !== s.branch || !s.commits.length) return r(`error: src refspec ${src} does not match any\nerror: failed to push some refs to '${there.url}'`, true);
