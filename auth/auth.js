@@ -111,10 +111,13 @@ export function showLogin(text) {
     $('.gg-login-or').textContent = text.or;
     $('.gg-login-guest').textContent = text.guestButton;
     $('.gg-login-note').textContent = text.guestNote;
+    // Everything behind the card is unreachable (no Tab to "Start over") until a choice is made
+    const behind = [...document.body.children].filter((c) => !c.inert);
+    behind.forEach((c) => { c.inert = true; });
     document.body.appendChild(wrap);
     $('input').focus();
 
-    const done = (user) => { wrap.remove(); resolve(user); };
+    const done = (user) => { behind.forEach((c) => { c.inert = false; }); wrap.remove(); resolve(user); };
     const ghBtn = $('.gg-login-gh');
     $('form').addEventListener('submit', async (e) => {
       e.preventDefault();
