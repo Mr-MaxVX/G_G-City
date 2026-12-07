@@ -180,7 +180,7 @@ function add(s, a, r) {
     const all = flags.includes('-A') || flags.includes('--all');
     if (!all && !paths.length) return r("Nothing specified, nothing added.\nhint: Maybe you wanted to say 'git add .'?\nhint: Turn this message off by running\nhint: \"git config advice.addEmptyPathspec false\"");
     const pool = untracked(s);
-    const pick = all ? { files: pool } : pathspec(s, paths, pool);
+    const pick = all && !paths.length ? { files: pool } : pathspec(s, paths, pool);
     if (pick.bad) return r(`fatal: pathspec '${pick.bad}' did not match any files`, true);
     s.index = [...new Set([...s.index, ...pick.files])].sort();
     const verbose = flags.includes('-v') || flags.includes('--verbose');
