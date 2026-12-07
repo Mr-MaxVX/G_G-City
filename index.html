@@ -123,6 +123,7 @@
         cat.say = (text, seconds) => { bubbleSay(text, seconds); dialogue.textContent = text || ''; };
         await equipWand(cat);
         enableDozing(cat, { after: 15000 });
+        const dots = scenes.powerDots(cat);
         const dock = stations.find(s => s.id === 'charging');
         const truck = dock ? scenes.addTruck(dock.id, { gpsLabel: dock.gpsLabel }) : null;
 
@@ -182,16 +183,15 @@
             const cmd = createCommandBox(controls, lesson, async result => {
                 hintBtn.disabled = true;
                 log('$ ' + result.typed, 'cmd ' + (result.ok ? 'ok' : 'fail'));
-                await cat.charge();
 
                 if (!result.ok) {
-                    await scenes.power(cat, box.el, false);
-                    await cat.spell(false);
+                    await Promise.all([dots.fail(), cat.spell(false)]);
                     cat.say(result.feedback + '\n\n' + tryLine);
                     hintBtn.disabled = false;
                     return;
                 }
 
+                await dots.absorb();
                 const message = lesson.boxLabel === '{message}' ? commitMessage(result.typed) : progress.message;
                 const changeBox = () => {
                     box.setState(lesson.boxStateAfter);
@@ -236,6 +236,8 @@
             }, data.matching, { runLabel: ui.run });
 
             const input = cmd.el.querySelector('input');
+            dots.clear();
+            input.addEventListener('input', () => dots.set(input.value.trim().length));
             input.placeholder = ui.placeholder;
             const hintBtn = document.createElement('button');
             hintBtn.type = 'button';
