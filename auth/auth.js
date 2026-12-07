@@ -118,22 +118,22 @@ export function showLogin(text) {
     $('input').focus();
 
     const done = (user) => { behind.forEach((c) => { c.inert = false; }); wrap.remove(); resolve(user); };
-    const ghBtn = $('.gg-login-gh');
+    const ghBtn = $('.gg-login-gh'), guestBtn = $('.gg-login-guest');
     $('form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const login = $('input').value;
-      ghBtn.disabled = true;
+      ghBtn.disabled = guestBtn.disabled = true; // one choice at a time: the lookup saves the user when it finishes
       $('.gg-login-error').textContent = text.checking;
       try {
         done(await signInGitHub(login));
       } catch (err) {
         $('.gg-login-error').textContent = fill(err.message === 'not-found' ? text.notFound : text.invalid,
           { login: login.trim() });
-        ghBtn.disabled = false;
+        ghBtn.disabled = guestBtn.disabled = false;
         $('input').focus();
       }
     });
-    $('.gg-login-guest').addEventListener('click', () => done(signInGuest()));
+    guestBtn.addEventListener('click', () => done(signInGuest()));
   });
 }
 
