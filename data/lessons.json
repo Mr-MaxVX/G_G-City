@@ -532,7 +532,6 @@
           "command": "git push -u origin main",
           "accepted": [
             "git push -u origin main",
-            "git push origin main",
             "git push --set-upstream origin main"
           ],
           "boxStateBefore": "committed",
@@ -549,6 +548,10 @@
             {
               "input": "git push",
               "feedback": "Git doesn't know where to send it yet. The first time, say where and which branch: git push -u origin main"
+            },
+            {
+              "input": "git push origin main",
+              "feedback": "That sends the box, but Git won't remember the route. Add -u so later pulls and pushes know where to go: git push -u origin main"
             },
             {
               "input": "git push origin master",
