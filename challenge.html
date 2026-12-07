@@ -181,7 +181,7 @@
                 'log': { done: (p, s, r) => ran(r, 'log') },
                 'branch': { done: (p, s) => s.branch === 'main' },
                 'remote': { done: (p, s) => !!s.remotes.origin && sameRepoUrl(s.remotes.origin, C.remote), allow: ['remote'] },
-                'verify-remote': { done: (p, s, r) => ran(r, 'remote') && r.argv.some(a => a === '-v' || a === '--verbose') },
+                'verify-remote': { done: (p, s, r) => ran(r, 'remote') && ['-v', '--verbose'].includes(r.argv[2]) },
                 'push': { done: (p, s) => s.upstream === 'origin/main' && s.server.main === s.commits.at(-1).hash, allow: ['push', 'remote'] },
                 'pull': { done: (p, s, r) => ran(r, 'pull') },
                 'status-final': { done: (p, s, r) => ran(r, 'status') && s.upstream && s.tracking[s.upstream] === s.commits.at(-1).hash && !s.index.length }
